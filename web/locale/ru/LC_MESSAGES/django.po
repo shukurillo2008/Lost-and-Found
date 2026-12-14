@@ -889,5 +889,62 @@ msgstr "Заявка отмечена как сданная в офис."
 msgid "Only open reports kept by the finder can change custody."
 msgstr "Изменить место хранения можно только для открытых заявок, оставленных нашедшим."
 
+msgid "Users"
+msgstr "Пользователи"
+
+msgid "Search users"
+msgstr "Поиск пользователей"
+
+msgid "Name, username, phone or ID"
+msgstr "Имя, логин, телефон или ID"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "All languages"
+msgstr "Все языки"
+
+msgid "All accounts"
+msgstr "Все аккаунты"
+
+msgid "Active only"
+msgstr "Только активные"
+
+msgid "Blocked only"
+msgstr "Только заблокированные"
+
+msgid "Users list"
+msgstr "Список пользователей"
+
+msgid "Telegram ID"
+msgstr "Telegram ID"
+
+msgid "Phone"
+msgstr "Телефон"
+
+msgid "Student / staff ID"
+msgstr "ID студента / сотрудника"
+
+msgid "Blocked"
+msgstr "Заблокирован"
+
+msgid "Active"
+msgstr "Активен"
+
+msgid "No users match the filters."
+msgstr "Нет пользователей, соответствующих фильтрам."
+
+msgid "Uzbek"
+msgstr "Узбекский"
+
+msgid "Russian"
+msgstr "Русский"
+
+msgid "English"
+msgstr "Английский"
+
+msgid "Registered on"
+msgstr "Дата регистрации"
+
 
 

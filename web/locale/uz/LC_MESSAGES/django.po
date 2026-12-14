@@ -889,5 +889,62 @@ msgstr "Ariza ofisga topshirilgan deb belgilandi."
 msgid "Only open reports kept by the finder can change custody."
 msgstr "Faqat topuvchida qolgan ochiq arizalarning saqlash holatini o‘zgartirish mumkin."
 
+msgid "Users"
+msgstr "Foydalanuvchilar"
+
+msgid "Search users"
+msgstr "Foydalanuvchilarni qidirish"
+
+msgid "Name, username, phone or ID"
+msgstr "Ism, login, telefon yoki ID"
+
+msgid "Language"
+msgstr "Til"
+
+msgid "All languages"
+msgstr "Barcha tillar"
+
+msgid "All accounts"
+msgstr "Barcha hisoblar"
+
+msgid "Active only"
+msgstr "Faqat faollar"
+
+msgid "Blocked only"
+msgstr "Faqat bloklanganlar"
+
+msgid "Users list"
+msgstr "Foydalanuvchilar ro‘yxati"
+
+msgid "Telegram ID"
+msgstr "Telegram ID"
+
+msgid "Phone"
+msgstr "Telefon"
+
+msgid "Student / staff ID"
+msgstr "Talaba / xodim ID"
+
+msgid "Blocked"
+msgstr "Bloklangan"
+
+msgid "Active"
+msgstr "Faol"
+
+msgid "No users match the filters."
+msgstr "Filtrlarga mos foydalanuvchi yo‘q."
+
+msgid "Uzbek"
+msgstr "O‘zbekcha"
+
+msgid "Russian"
+msgstr "Ruscha"
+
+msgid "English"
+msgstr "Inglizcha"
+
+msgid "Registered on"
+msgstr "Ro‘yxatga olingan sana"
+
 
 

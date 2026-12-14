@@ -16,7 +16,7 @@ rehearsal.
 > receive physical items onto shelves, record the handover to the owner, and
 > manage reference data. A daily digest goes to the staff Telegram group.
 > Everything runs with Docker Compose, shares one SQLite database, and is
-> covered by 118 automated tests.
+> covered by 125 automated tests.
 
 ---
 
@@ -59,12 +59,13 @@ Caddy (deploy overlay) ── HTTPS ──> lnf_web:8000
 | Storage workflow | `web/office/views.py::storage_receive`, `storage_item_detail`, `storage_handover` | receive with prefill, shelf check, photo, status log, return/dispose/transfer |
 | Matching | `web/matching/engine.py`, `services.py` | score breakdown, threshold, confirm/reject, one confirmed match per report |
 | Reports | `web/office/views.py::reports_lost_*`, `reports_found_list` | filters, detail, review queue, kept-by-finder custody |
+| Telegram users | `web/office/views.py::users_list` | read-only directory: all profile fields, search, language/status filters, report counts |
 | Reference data | `web/office/views.py::catalog_*` | trilingual categories, colours, locations; delete guards |
 | Worker | `worker/main.py` | retention flags, 90-day expiry, matching, digest |
 | Digest | `web/bot_app/digest.py` | daily message, per-date idempotency, retry policy, 4096 cap |
 | Export | `web/office/views.py::storage_export_csv` | status-aware monthly CSV, local dates |
 | Deployment | `deploy/` | Caddy HTTPS overlay, secure cookies, HSTS, CSRF origins |
-| Tests | `web/*/tests.py` | 118 tests, command in the README |
+| Tests | `web/*/tests.py` | 125 tests, command in the README |
 
 ---
 

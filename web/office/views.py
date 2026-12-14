@@ -31,6 +31,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.utils.translation import check_for_language, gettext as _
 from django.views.static import serve as static_serve
 
+from bot_app.models import TelegramUser
 from bot_app.notifications import notify_handover, notify_match_confirmed, notify_suggestion
 from catalog.models import Category, Color, Location
 from matching.engine import score_breakdown, score_from_breakdown
@@ -1354,6 +1355,89 @@ def reports_found_list(request: HttpRequest) -> HttpResponse:
             (cat.pk, cat.localized_name(lang))
             for cat in Category.objects.order_by("name_uz")
         ],
+    })
+
+
+# ---------------------------------------------------------------------------
+# Telegram users (bot accounts) — read-only staff directory
+# ---------------------------------------------------------------------------
+
+@staff_required
+def users_list(request: HttpRequest) -> HttpResponse:
+    """Read-only directory of every Telegram user known to the bot.
+
+    GET parameters: q, language, blocked, page. The office staff use this
+    page to look up contact details and to see how many lost/found reports
+    each account filed. Nothing here is editable: bot accounts are created
+    by the bot itself, never by the office panel.
+    """
+    query = (request.GET.get("q") or "").strip()
+    language = request.GET.get("language") or ""
+    blocked = request.GET.get("blocked") or "all"
+    if blocked not in ("yes", "no", "all"):
+        blocked = "all"
+
+    language_codes = [code for code, _label in settings.LANGUAGES]
+    if language not in language_codes:
+        language = ""
+
+    users = TelegramUser.objects.annotate(
+        lost_count=Count("lost_reports", distinct=True),
+        found_count=Count("found_reports", distinct=True),
+    ).order_by("-created_at", "-pk")
+
+    if query:
+        # A leading "@" is how people type Telegram handles; the stored
+        # username never includes it.
+        term = query[1:].strip() if query.startswith("@") else query
+        if term:
+            matches = (
+                Q(display_name__icontains=term)
+                | Q(username__icontains=term)
+                | Q(phone__icontains=term)
+                | Q(student_staff_id__icontains=term)
+            )
+            # Numeric terms also match the Telegram id. The length guard
+            # keeps oversized input from overflowing SQLite's 64-bit int.
+            if term.isdigit() and len(term) <= 18:
+                matches |= Q(telegram_id=int(term))
+            users = users.filter(matches)
+    if language:
+        users = users.filter(language=language)
+    if blocked == "yes":
+        users = users.filter(is_blocked=True)
+    elif blocked == "no":
+        users = users.filter(is_blocked=False)
+
+    paginator = Paginator(users, 25)
+    page_obj = paginator.get_page(request.GET.get("page"))
+
+    language_labels = dict(settings.LANGUAGES)
+    rows = [
+        {
+            "user": user,
+            "lost_count": user.lost_count,
+            "found_count": user.found_count,
+            "language_label": language_labels.get(user.language, user.language),
+        }
+        for user in page_obj
+    ]
+
+    params = request.GET.copy()
+    if "page" in params:
+        del params["page"]
+    qstring = f"{params.urlencode()}&" if params else ""
+
+    return render(request, "users/user_list.html", {
+        "rows": rows,
+        "page_obj": page_obj,
+        "total_count": paginator.count,
+        "qstring": qstring,
+        "has_filters": bool(query or language or blocked != "all"),
+        "query": query,
+        "language": language,
+        "blocked": blocked,
+        "language_choices": settings.LANGUAGES,
     })
 
 

@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Users" %}{% endblock %}
+{% block page_title %}{% trans "Users" %}{% endblock %}
+
+{% block content %}
+<!-- Toolbar: account count -->
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <span class="text-muted small">{% trans "Users" %}: {{ total_count }}</span>
+</div>
+
+<!-- Filter bar (search + language + account status) -->
+<form class="lnf-filterbar card border-0 shadow-sm mb-3" method="get" action="{% url 'users_list' %}">
+    <div class="card-body py-3">
+        <div class="row g-2 align-items-end">
+            <div class="col-12 col-md-4">
+                <label class="form-label visually-hidden" for="filterSearch">{% trans "Search users" %}</label>
+                <div class="input-group input-group-sm">
+                    <span class="input-group-text"><i class="ti ti-search" aria-hidden="true"></i></span>
+                    <input type="search" class="form-control" id="filterSearch" name="q"
+                           value="{{ query }}" aria-label="{% trans 'Search users' %}"
+                           placeholder="{% trans 'Name, username, phone or ID' %}"
+                           autocomplete="off" enterkeyhint="search">
+                </div>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="filterLanguage">{% trans "Language" %}</label>
+                <select class="form-select form-select-sm" id="filterLanguage" name="language">
+                    <option value="">{% trans "All languages" %}</option>
+                    {% for code, label in language_choices %}
+                    <option value="{{ code }}" {% if language == code %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-6 col-md-3">
+                <label class="form-label" for="filterBlocked">{% trans "Status" %}</label>
+                <select class="form-select form-select-sm" id="filterBlocked" name="blocked">
+                    <option value="all" {% if blocked == 'all' %}selected{% endif %}>{% trans "All accounts" %}</option>
+                    <option value="no" {% if blocked == 'no' %}selected{% endif %}>{% trans "Active only" %}</option>
+                    <option value="yes" {% if blocked == 'yes' %}selected{% endif %}>{% trans "Blocked only" %}</option>
+                </select>
+            </div>
+            <div class="col-12 col-md-auto d-flex align-items-end">
+                <button type="submit" class="btn btn-sm btn-primary">{% trans "Apply" %}</button>
+            </div>
+        </div>
+        {% if has_filters %}
+        <a class="filter-reset small mt-2 d-inline-block" href="{% url 'users_list' %}">
+            <i class="ti ti-x" aria-hidden="true"></i> {% trans "Reset filters" %}
+        </a>
+        {% endif %}
+    </div>
+</form>
+
+<!-- Users table: every field stored for a Telegram account plus report activity -->
+<div class="card border-0 shadow-sm">
+    <div class="table-responsive-lg">
+        <table class="items-table table table-hover align-middle mb-0">
+            <caption class="visually-hidden">{% trans "Users list" %}</caption>
+            <thead>
+                <tr>
+                    <th scope="col">{% trans "Name" %}</th>
+                    <th scope="col">{% trans "Username" %}</th>
+                    <th scope="col">{% trans "Telegram ID" %}</th>
+                    <th scope="col">{% trans "Phone" %}</th>
+                    <th scope="col">{% trans "Language" %}</th>
+                    <th scope="col">{% trans "Student / staff ID" %}</th>
+                    <th scope="col">{% trans "Lost reports" %}</th>
+                    <th scope="col">{% trans "Found reports" %}</th>
+                    <th scope="col">{% trans "Status" %}</th>
+                    <th scope="col">{% trans "Registered on" %}</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in rows %}
+                <tr>
+                    <td><span class="item-title">{{ row.user.display_name }}</span></td>
+                    <td class="text-nowrap">
+                        {% if row.user.username %}@{{ row.user.username }}{% else %}<span class="text-muted">—</span>{% endif %}
+                    </td>
+                    <td class="text-nowrap font-monospace">{{ row.user.telegram_id }}</td>
+                    <td class="text-nowrap">
+                        {% if row.user.phone %}{{ row.user.phone }}{% else %}<span class="text-muted">—</span>{% endif %}
+                    </td>
+                    <td>{{ row.language_label }}</td>
+                    <td class="text-nowrap">{{ row.user.student_staff_id|default:"—" }}</td>
+                    <td>{{ row.lost_count }}</td>
+                    <td>{{ row.found_count }}</td>
+                    <td>
+                        {% if row.user.is_blocked %}
+                            <span class="badge text-bg-danger">{% trans "Blocked" %}</span>
+                        {% else %}
+                            <span class="badge text-bg-success">{% trans "Active" %}</span>
+                        {% endif %}
+                    </td>
+                    <td class="text-nowrap">{{ row.user.created_at|date:"d.m.Y" }}</td>
+                </tr>
+                {% empty %}
+                <tr>
+                    <td colspan="10" class="text-center py-5">
+                        <p class="text-muted mb-2">{% trans "No users match the filters." %}</p>
+                        {% if has_filters %}
+                            <a class="btn btn-outline-secondary btn-sm" href="{% url 'users_list' %}">
+                                <i class="ti ti-x" aria-hidden="true"></i> {% trans "Reset filters" %}
+                            </a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-3" aria-label="{% trans 'Table pages' %}">
+    <ul class="pagination pagination-sm justify-content-center mb-0">
+        {% if page_obj.has_previous %}
+        <li class="page-item">
+            <a class="page-link" href="?{{ qstring }}page={{ page_obj.previous_page_number }}" aria-label="{% trans 'Previous page' %}">
+                <i class="ti ti-chevron-left" aria-hidden="true"></i>
+            </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link"><i class="ti ti-chevron-left" aria-hidden="true"></i></span></li>
+        {% endif %}
+        {% for page_number in page_obj.paginator.page_range %}
+        <li class="page-item{% if page_number == page_obj.number %} active{% endif %}"{% if page_number == page_obj.number %} aria-current="page"{% endif %}>
+            <a class="page-link" href="?{{ qstring }}page={{ page_number }}">{{ page_number }}</a>
+        </li>
+        {% endfor %}
+        {% if page_obj.has_next %}
+        <li class="page-item">
+            <a class="page-link" href="?{{ qstring }}page={{ page_obj.next_page_number }}" aria-label="{% trans 'Next page' %}">
+                <i class="ti ti-chevron-right" aria-hidden="true"></i>
+            </a>
+        </li>
+        {% else %}
+        <li class="page-item disabled"><span class="page-link"><i class="ti ti-chevron-right" aria-hidden="true"></i></span></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% endblock %}

@@ -80,6 +80,7 @@ The Telegram bot handle is the one assigned to the configured `BOT_TOKEN`. If yo
 - Lost-report list and detail with search, category, location, status and date-range filters.
 - Found-report table with search, status, custody, category and date-range filters; reporter, contact-consent and linked-storage-item columns, plus a "mark as handed to office" action for reports the finder kept.
 - Match review queue grouped by lost report, with confirm/reject decisions and score breakdowns.
+- Read-only Telegram-user directory: every stored profile field (name, @username, phone, language, student/staff ID, blocked state, registration date) plus lost/found report counts, with search, language/status filters and pagination.
 - Reference-data management for locations, categories and colours, with delete guards and automatic translation of blank fields.
 - Monthly inventory CSV export that follows the active status filter.
 - Django admin for low-level data administration.
@@ -320,6 +321,7 @@ All office pages require an authenticated **staff** user. Anonymous visitors are
 | `/reports/found/` | Found-report list (custody, consent, linked item) |
 | `/reports/lost/<id>/` | Lost-report detail with match review |
 | `/reports/matches/` | Global match review queue |
+| `/users/` | Telegram users: profile details, status and report counts |
 | `/catalog/locations/` | Campus locations (list, create, edit, delete) |
 | `/catalog/categories/` | Categories and colours (list, create, edit, delete) |
 | `/admin/` | Django administration |
@@ -588,7 +590,7 @@ The project has three interface languages: **Uzbek (default), Russian and Englis
 
 - Django gettext catalogs live in `web/locale/uz/LC_MESSAGES/django.po` and `web/locale/ru/LC_MESSAGES/django.po`; compiled `.mo` files are committed alongside them.
 - Message ids are written in English and translated into Uzbek and Russian.
-- The current catalog covers **257 msgids**.
+- The current catalog covers **311 msgids**.
 - The language is stored in the `office_language` cookie and can be switched from the header (`/lang/<code>/`).
 
 ### Telegram bot
@@ -610,12 +612,12 @@ The compiled `.mo` files are committed. After editing a `.po` file, rebuild it w
 The graded test suite uses Django's test runner:
 
 ```bash
-docker compose exec -T -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,testserver web python web/manage.py test catalog matching storage bot_app reports
+docker compose exec -T -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,testserver web python web/manage.py test catalog matching storage bot_app reports office
 ```
 
 The `testserver` host is required because Django's test client sends requests with that host name.
 
-Current result: **118 tests, all passing**.
+Current result: **125 tests, all passing**.
 
 | App | Covered behaviour |
 | --- | --- |
@@ -623,6 +625,7 @@ Current result: **118 tests, all passing**.
 | `matching` | Scoring rules, threshold, duplicate-suggestion guards across stored items and found reports, confirm/reject transitions, closed-report and unavailable-item guards, one confirmed match per report, expiry closing pending suggestions, found-only claims resolving the stored item |
 | `storage` | Retention calculation, status transitions, handover close-out, audit logs, status-aware CSV export with local dates, receive-form validation, shelf availability probe, item-delete safety |
 | `reports` | Office found-report table: staff gate, filters, linked item and consent columns, custody handover marker, language-stream stability |
+| `office` | Telegram-user directory: staff gate, all profile fields, search across name/username/phone/IDs, language and blocked filters, report counts, pagination with active filters |
 | `bot_app` | Telegram user model, digest idempotency, retry behaviour and the 4096-character cap, notification safety |
 
 Additional checks run during development:
@@ -760,7 +763,7 @@ Implemented and verified:
 - [x] Uzbek / Russian / English office catalogs
 - [x] Production HTTPS configuration (Caddy overlay, secure cookies, HSTS, CSRF origins)
 - [x] Demo script and defense Q&A notes (`docs/`)
-- [x] 118 automated Django tests
+- [x] 125 automated Django tests
 
 Remaining roadmap items:
 

@@ -187,7 +187,7 @@ notification.
 
 ---
 
-## 8. Office — kept-by-finder and reference data (6:05–6:50)
+## 8. Office — kept-by-finder, users and reference data (6:05–6:50)
 
 **Show:** **Reports → Found reports** (`/reports/found/`).
 
@@ -195,6 +195,12 @@ notification.
 - Point at the consent badge and the **"Mark as handed to office"** button on
   an open kept row. Click it and show the row moving to `handed_to_office`,
   ready for the receive flow.
+
+**Show:** **Users** (`/users/`).
+
+- Search for the finder by `@username` or phone, then filter by language or
+  account status. Point out the full profile (Telegram ID, phone, language,
+  student/staff ID, blocked state) and the lost/found report counts.
 
 **Show:** **Catalog → Categories** (`/catalog/categories/`).
 
@@ -231,12 +237,12 @@ docker compose exec web python -c "from bot_app.digest import build_digest; t, c
 
 ```bash
 docker compose exec -T -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,testserver \
-  web python web/manage.py test catalog matching storage bot_app reports
+  web python web/manage.py test catalog matching storage bot_app reports office
 ```
 
 **Say:**
 
-> 118 automated tests cover scoring, state transitions, privacy, expiry,
+> 125 automated tests cover scoring, state transitions, privacy, expiry,
 > digest idempotency, CSV export and the office pages. The project is
 > containerized, documented in the README, and ready to deploy behind the
 > included Caddy HTTPS overlay.

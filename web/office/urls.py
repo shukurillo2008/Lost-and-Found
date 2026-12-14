@@ -29,6 +29,9 @@ urlpatterns = [
     path("reports/lost/<int:report_id>/", views.reports_lost_detail, name="reports_lost_detail"),
     path("reports/matches/", views.reports_match_review, name="reports_match_review"),
 
+    # Telegram users (read-only directory)
+    path("users/", views.users_list, name="users_list"),
+
     # Catalog
     path("catalog/locations/", views.catalog_location_form, name="catalog_location_form"),
     path("catalog/locations/<int:location_id>/", views.catalog_location_form, name="catalog_location_edit"),

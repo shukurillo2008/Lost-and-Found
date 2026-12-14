@@ -45,6 +45,14 @@
                         <i class="ti ti-archive" aria-hidden="true"></i> {% trans "Storage inventory" %}
                     </a>
                 </li>
+
+                <li class="nav-item">
+                    <a class="nav-link{% if '/users/' in request.path %} active{% endif %}"
+                       href="{% url 'users_list' %}"{% if '/users/' in request.path %} aria-current="page"{% endif %}>
+                        <i class="ti ti-users" aria-hidden="true"></i> {% trans "Users" %}
+                    </a>
+                </li>
+
                 <li class="nav-item">
                     <button class="nav-link nav-parent{% if '/reports/' in request.path %} active{% endif %}"
                             type="button" data-bs-toggle="collapse" data-bs-target="#reportsSubmenu"
@@ -77,6 +85,7 @@
                         </ul>
                     </div>
                 </li>
+
                 <li class="nav-item">
                     <button class="nav-link nav-parent{% if '/catalog/' in request.path %} active{% endif %}"
                             type="button" data-bs-toggle="collapse" data-bs-target="#catalogSubmenu"
