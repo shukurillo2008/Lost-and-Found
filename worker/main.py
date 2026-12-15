@@ -12,7 +12,7 @@ three preserving cycles:
    ``expired`` and the reporter gets a one-tap reopen button in the bot.
 3. ``run_matching_cycle`` — every ``open`` lost report is scored against
    every ``in_storage`` item with the shared matching engine; pairs
-   scoring above ``MIN_SYSTEM_SCORE`` become ``MatchSuggestion`` rows
+   scoring at least ``MIN_SYSTEM_SCORE`` become ``MatchSuggestion`` rows
    with ``created_by="system"`` and the reporter is notified. Staff
    confirm/reject them exactly like user and staff suggestions (no
    auto-confirm).

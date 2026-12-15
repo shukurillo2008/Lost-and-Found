@@ -12,8 +12,8 @@ How a pair is scored
 * same building: +2, and +1 more for the same area
 * words shared between the two title+description texts (lower-cased, stop
   words removed): +1 per shared word, capped at +4
-* the worker auto-suggests only pairs scoring strictly above 5
-  (``MIN_SYSTEM_SCORE``).
+* the worker auto-suggests pairs scoring 5 or more (``MIN_SYSTEM_SCORE``,
+  course brief §4.3: "Suggestions with score >= 5").
 
 ``score_breakdown(lost, item)`` returns one numeric entry per criterion plus
 diagnostic fields; ``match_score`` sums the numeric entries only. The whole
@@ -46,7 +46,7 @@ WEIGHT_SAME_AREA_EXTRA = 1
 WEIGHT_PER_SHARED_WORD = 1
 WEIGHT_WORD_CAP = 4
 
-MIN_SYSTEM_SCORE = 5  # worker auto-suggests when score > MIN_SYSTEM_SCORE
+MIN_SYSTEM_SCORE = 5  # worker auto-suggests when score >= MIN_SYSTEM_SCORE
 
 # Keys of ``score_breakdown`` that carry points (summed by ``match_score``).
 # Everything else in the breakdown is diagnostic and is never summed.
@@ -185,5 +185,5 @@ def match_score(lost, item) -> int:
 
 
 def strong_enough(score: int) -> bool:
-    """Worker rule: auto-suggest only when the score is strictly above the threshold."""
-    return score > MIN_SYSTEM_SCORE
+    """Worker rule: auto-suggest when the score reaches the threshold."""
+    return score >= MIN_SYSTEM_SCORE

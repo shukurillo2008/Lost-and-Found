@@ -4,7 +4,7 @@ Locked behaviors (course §5 Tests + README milestone 6): identical category
 required (score 0 otherwise), color exactly +3, temporal window (found no
 earlier than the loss, at most 14 days later) worth +2, same building +2
 with +1 more for the same area, word overlap over title+description
-lower-cased with stop words removed and capped at +4, the strictly-over-5
+lower-cased with stop words removed and capped at +4, the score >= 5
 worker threshold, and the DB-level rule that a lost+stored pair can never
 hold more than one suggestion (``unique_lost_item_suggestion``) — the
 guarantee the worker leans on for restart-safety.
@@ -184,9 +184,11 @@ class EngineScoringTests(MatchingTestBase):
         self.assertEqual(tokenize("Black BLACK black"), {"black"})
         self.assertEqual(tokenize(None), set())
 
-    def test_worker_threshold_is_strictly_above_five(self):
+    def test_worker_threshold_includes_five(self):
+        # Course brief §4.3: "Suggestions with score >= 5".
         self.assertEqual(MIN_SYSTEM_SCORE, 5)
-        self.assertFalse(strong_enough(5))
+        self.assertFalse(strong_enough(4))
+        self.assertTrue(strong_enough(5))
         self.assertTrue(strong_enough(6))
 
     def test_found_report_and_linked_item_score_identically(self):
