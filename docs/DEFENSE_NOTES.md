@@ -15,8 +15,9 @@ rehearsal.
 > proposes matches. Office staff review those matches in a Django web panel,
 > receive physical items onto shelves, record the handover to the owner, and
 > manage reference data. A daily digest goes to the staff Telegram group.
-> Everything runs with Docker Compose, shares one SQLite database, and is
-> covered by 125 automated tests.
+> Everything runs with Docker Compose, shares one SQLite database, is live
+> at https://ttpulost.uz, and is covered by 147 automated tests that GitHub
+> Actions runs on every push.
 
 ---
 
@@ -64,8 +65,11 @@ Caddy (deploy overlay) ── HTTPS ──> lnf_web:8000
 | Worker | `worker/main.py` | retention flags, 90-day expiry, matching, digest |
 | Digest | `web/bot_app/digest.py` | daily message, per-date idempotency, retry policy, 4096 cap |
 | Export | `web/office/views.py::storage_export_csv` | status-aware monthly CSV, local dates |
-| Deployment | `deploy/` | Caddy HTTPS overlay, secure cookies, HSTS, CSRF origins |
-| Tests | `web/*/tests.py` | 125 tests, command in the README |
+| Deployment | `deploy/` | Caddy HTTPS overlay, secure cookies, HSTS, CSRF origins, nightly backup script |
+| Bonus: QR labels | `web/office/views.py::storage_item_label`, `storage_labels` | printable QR stickers that open the item page |
+| Bonus: public page | `web/office/views.py::public_found_items` | login-free `/found/` list with privacy by omission |
+| Bonus: CI | `.github/workflows/tests.yml` | tests + missing-migration check on every push |
+| Tests | `web/*/tests.py`, `web/office/test_*.py` | 147 tests, command in the README |
 
 ---
 
@@ -216,14 +220,34 @@ matching engine and services are already separated from the views, so the
 move is incremental.
 
 **Q: What would you improve next?**
-A: QR shelf labels, a public found-item search page, CI, digest localization
-for staff language, and rate limiting on the bot.
+A: Rate limiting and persistent wizard state in the bot (today the FSM lives
+in memory, so a restart drops a half-filled report), digest localization for
+the staff language, and an off-server copy of the nightly backups.
+
+**Q: Why does the public page show so little?**
+A: Privacy by omission. A photo of an ID card or a description with a name
+would identify the owner, and the shelf code would help someone claim an item
+that is not theirs. The page lists only title, category, colour and arrival
+date; ownership is proven through the bot and checked by the office.
+
+**Q: What does the QR label encode?**
+A: The absolute URL of the item's office page. Scanning it with any phone
+opens the record, but only after a staff login, so a lost sticker reveals
+nothing.
 
 **Q: Is the site deployed?**
-A: The production overlay is included (`deploy/docker-compose.prod.yml`,
-`deploy/Caddyfile`) with secure cookies, HSTS, CSRF origins and a
-proxy-trusted `X-Forwarded-Proto`. The public URL is recorded in the README
-once the host is provisioned.
+A: Yes, at https://ttpulost.uz on an Ubuntu VPS (2 vCPU, 2 GB RAM) with the
+production overlay (`deploy/docker-compose.prod.yml`, `deploy/Caddyfile`):
+Caddy obtains the Let's Encrypt certificate, Django runs with secure cookies,
+HSTS, CSRF origins and a proxy-trusted `X-Forwarded-Proto`. A cron job runs
+`deploy/backup.sh` every night (integrity-checked SQLite backup plus media,
+14 days kept).
+
+**Q: How is the login protected?**
+A: Failed attempts are counted per IP and per IP + username in a shared cache;
+past the limit the form refuses attempts for 15 minutes, even with the right
+password. `/admin/login/` redirects to the same form, so there is no second,
+unthrottled password page.
 
 ---
 
