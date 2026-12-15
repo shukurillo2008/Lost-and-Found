@@ -1,279 +1,234 @@
-# Demo video script (7–8 minutes)
+# Demo video script (8–9 minutes)
 
 A scene-by-scene recording plan for the Campus Lost & Found project. The
 interface is available in Uzbek, Russian and English; record in the language
 you will use for the defense and switch once to prove the other catalogs work.
 
-The recommended take uses the **live site** at <https://ttpulost.uz/> and the
-real bot `@lost_and_found_ttpu_bot`: a public HTTPS address is more convincing
-than `localhost`. A local Docker take with demo data is the fallback (see
-section 0.2).
+The course brief (§7.2) fixes what the video must contain, and §4.6 says
+**"The demo video must use this data"** — the `seed_demo` data. So the main
+take runs **locally from a clean state with seed data**; the public deployment
+gets its own short scene at the end.
+
+| Brief requirement (§7.2) | Scene |
+| --- | --- |
+| `docker compose up` from a clean state | 1 |
+| a student reporting a lost item in the bot | 3 |
+| another user reporting a found item, then the office registering it with a shelf code | 4, 5 |
+| the automatic match suggestion arriving in the student's bot, confirmed by the office | 6 |
+| the handover form and the lost report closing | 7 |
+| the dashboard with charts and the storage list with an expiring item | 2 |
 
 ---
 
 ## 0. Before recording
 
-### 0.1 Live take (recommended)
+**One bot per token.** Telegram lets only one process poll a bot token. While
+you record locally, stop the server's bot so the local one receives the
+updates, and start it again afterwards:
 
-Do **not** run `seed_demo` on the server: it would add 30 fake users and 70
-fake reports to the production database. On the live site, every report in the
-video is one you create yourself in scenes 2–3.
+```bash
+ssh root@193.7.203.196 "cd /opt/lnf && docker compose stop bot"     # before
+ssh root@193.7.203.196 "cd /opt/lnf && docker compose start bot"    # after
+```
 
-Server commands below are run from your computer as
-`ssh root@193.7.203.196 "cd /opt/lnf && <command>"`.
+(Alternatively put a separate test bot's token in the local `.env`, as the
+brief recommends for development, and show that bot in the video.)
 
 Checklist:
 
-- [ ] `docker compose ps` on the server shows `lnf_web` healthy and `lnf_bot`,
-      `lnf_worker`, `lnf_caddy` up.
-- [ ] <https://ttpulost.uz/> opens with a valid certificate and the office
-      login works with your staff account.
-- [ ] <https://ttpulost.uz/found/> opens without logging in.
-- [ ] The bot `@lost_and_found_ttpu_bot` responds to `/start`.
-- [ ] Two Telegram accounts are available: one **owner** (lost item) and one
+- [ ] Local `.env` has `BOT_TOKEN`, `OFFICE_GROUP_ID`, `SEED_ADMIN_USERNAME`
+      and `SEED_ADMIN_PASSWORD` set.
+- [ ] Two Telegram accounts are ready: the **owner** (lost item) and the
       **finder** (found item).
-- [ ] At least one category and colour exist (the reference data is already
-      seeded on the server).
-- [ ] Browser zoom is 100–110%, notifications are muted, extra tabs are closed,
-      and the office UI is in the language you will speak.
-- [ ] The latest run on GitHub → **Actions** is green (scene 10).
+- [ ] Browser zoom 100–110%, notifications muted, extra tabs closed, office UI
+      in the language you will speak.
+- [ ] A second terminal is open in the project folder for the worker command
+      in scene 6.
+- [ ] Optional: a dry run of the whole script once, then reset (below).
 
-Clean-up after the take: in the office panel, return or dispose the demo item
-(or delete the demo rows in `/admin/`) so the public page does not keep
-showing it.
-
-### 0.2 Local take with demo data (fallback)
-
-Use this when you want full charts and many rows without touching production.
+Reset before the real take (deletes the local volumes and all local data):
 
 ```bash
-# Fresh demo data (deletes the local volumes and all local data)
 docker compose down -v
+```
+
+---
+
+## 1. Clean start — `docker compose up` (0:00–1:00)
+
+**Show:** the terminal in the project folder. Run, on camera:
+
+```bash
 docker compose up -d --build
+docker compose ps
 docker compose exec web python web/manage.py seed_demo
 ```
 
-Then use <http://localhost:8000/> instead of `https://ttpulost.uz/` in every
-scene. Stop the local `bot` and `worker` containers when you are done:
-`docker compose stop bot worker`. Only one bot may poll a token, so while the
-local bot runs, the server bot stops answering.
-
-Reset between local takes: `docker compose exec web python web/manage.py seed_demo`
-(idempotent; it never duplicates rows).
-
----
-
-## 1. Opening — problem and architecture (0:00–0:35)
-
-**Show:** the README architecture diagram, then <https://ttpulost.uz/>.
+Point at `docker compose ps`: `lnf_web` is **healthy**, `lnf_bot` and
+`lnf_worker` are up. Then point at the `seed_demo` summary line (3 buildings
+/ 20 areas, 9 categories, 12 colours, 30 users, 40 lost and 30 found reports,
+25 stored items, handovers).
 
 **Say:**
 
-> This is a campus lost-and-found platform, live at ttpulost.uz. Students
-> report lost or found items in a Telegram bot, the office receives physical
-> items into storage, and a matching engine proposes pairs. It runs as four
-> Docker services on one server: Django for the office, an aiogram bot, a
-> background worker, and Caddy for automatic HTTPS. All services share one
-> SQLite database through the Django ORM.
+> This is a campus lost-and-found platform. Students use a Telegram bot; the
+> office uses a Django web app. `docker compose up` starts three services from
+> a clean clone — web, bot and worker — which all share one SQLite database on
+> a Docker volume through the Django ORM. `seed_demo` loads two months of
+> realistic data.
 
 ---
 
-## 2. Bot — report a lost item (0:35–1:30)
+## 2. Office — dashboard and expiring items (1:00–2:00)
+
+**Show:** <http://localhost:8000/>, log in with the seed admin.
+
+- Point at the KPI cards: items in storage, **expiring within 7 days**, open
+  lost reports, pending matches, returns this month.
+- Show the Chart.js charts: items by category, top locations.
+- Open **Storage**, tick **"Expiring within 7 days"**: the list shows the items
+  close to their retention deadline. Open one and point at the retention date
+  and the status history.
+- Switch the language once (UZ → RU → EN) and back.
+
+**Say:**
+
+> Each category has its own retention period, so every item gets a deadline
+> when it is received. Items within seven days of it are flagged here and in
+> the daily digest. Only staff change an item's status; the worker never
+> disposes of anything by itself.
+
+---
+
+## 3. Bot — a student reports a lost item (2:00–3:00)
 
 **Show:** the owner's Telegram, `/start`.
 
 1. Pick a language (e.g. Uzbek) and show the main menu.
 2. Tap **"Yo'qotdim" / "I lost something"**.
-3. Walk the wizard: category → colour → title → description → location →
-   date. Use a distinctive title such as `qora himoya g'ilofli telefon`.
-4. Submit and show the confirmation with the report id.
+3. Walk the wizard: category → title → description → colour → location
+   (building, then area) → date → optional photo → summary → **Submit**. Use a
+   distinctive title such as `qora himoya g'ilofli telefon`.
+4. Show the confirmation with the report id.
 
 **Say:**
 
-> The wizard validates each step, stores the report in the reporter's
-> language, and fills the other two language streams. The report starts as
-> `open`.
+> The wizard is an aiogram FSM; every step is validated, and all bot texts
+> live in one strings file. The report starts as `open`.
 
 ---
 
-## 3. Bot — report a found item with consent (1:30–2:30)
+## 4. Bot — another user reports a found item (3:00–3:50)
 
-**Show:** the finder's Telegram, `/start` → **"Topdim" / "I found
-something"**.
+**Show:** the finder's Telegram, `/start` → **"Topdim" / "I found something"**.
 
-1. Use the **same category and colour** as the lost report, a matching title
-   and location, and a found date on or after the loss date.
+1. Use the **same category and colour** as the lost report, a similar title,
+   the same building and a date on or after the loss date.
 2. Choose **"Ofisga topshirdim" / "Handed to the office"**.
-3. Show the contact-consent question; choose **allow** so the later match
-   notification can include the finder's `@username` and phone.
+3. Answer the contact-consent question with **allow**.
 4. Submit.
 
 **Say:**
 
-> Custody is explicit: the finder either hands the item to the office or
-> keeps it. Contact details are shared with a possible owner only when the
-> finder consents.
+> Custody is explicit: the finder hands the item to the office or keeps it.
+> Their contact is shared with the owner only with this consent.
 
 ---
 
-## 4. Office — dashboard (2:30–3:00)
-
-**Show:** <https://ttpulost.uz/>, log in.
-
-- Point at the KPI cards: items in storage, open lost reports, pending
-  matches, returns this month.
-- Show the charts (on the live site they are small; the local take shows full
-  charts).
-- Switch the language once (UZ → RU → EN) and point out that every label
-  changes.
-
-**Say:**
-
-> The dashboard is the office's daily overview. The numbers come from the same
-> querysets as the lists and the digest, so they never disagree. The login
-> form locks an address for 15 minutes after repeated wrong passwords.
-
----
-
-## 5. Office — receive the found item (3:00–4:00)
+## 5. Office — register the item with a shelf code (3:50–4:50)
 
 **Show:** **Receive item** (`/storage/receive/`).
 
-1. In the **found report** selector, pick the report from scene 3.
-2. Show the prefill: title, description, category and colour are filled from
-   the report; the report details card shows the finder and consent.
-3. Type a shelf code. Show the inline shelf check accepting `A1-01` and
-   rejecting a malformed or occupied code.
-4. Upload a photo (or tick **"Use the report photo"**).
-5. Save. The page redirects to the new item detail.
+1. In the **found report** selector, pick the report from scene 4: title,
+   description, category and colour are prefilled.
+2. Point at the suggested next free shelf code; type a taken or malformed code
+   once to show it is rejected, then use a free one (e.g. `C1-01`).
+3. Upload a photo or tick **"Use the report photo"**. Save.
+4. **Show the finder's Telegram:** the "item received by the office" message.
 
 **Say:**
 
-> Receiving creates the physical item, computes the retention deadline from
-> the category policy, writes the first status-log row, and marks the linked
-> found report `registered` — all in one transaction. The database itself
-> refuses a second item on an occupied shelf. Uploaded photos are checked to be
-> real images.
+> Receiving creates the StoredItem — the physical object — separately from the
+> FoundReport, which is only the finder's claim. It computes the retention
+> date, writes the first status-log row and moves the found report to
+> `registered`, all in one transaction; then the finder is notified.
 
 ---
 
-## 6. Bonus — QR label and the public page (4:00–4:45)
+## 6. Worker — automatic match, confirmed by the office (4:50–6:00)
 
-**Show:** on the item detail, **Print QR label**.
+The worker runs every 10 minutes. To avoid waiting, run one cycle in the
+second terminal:
 
-1. Show the label: QR code, shelf code, title, category, dates.
-2. Scan the QR code with your phone: it opens this item's page in the office
-   panel (behind the staff login).
-3. Optional: on the inventory page, **QR labels for this page** prints every
-   in-storage item at once; **Print / save as PDF** produces the PDF.
+```bash
+docker compose exec worker python -c "import worker.main as w; print(w.run_matching_cycle())"
+```
 
-**Show:** <https://ttpulost.uz/found/> in a private window (not logged in).
-
-1. The item from scene 5 is listed with title, category, colour and date.
-2. Search for a word from its title; switch the language once.
-3. Point at the bot button.
+1. Point at the printed counters (`suggestions: 1`, `notified: 1`).
+2. **Show the owner's Telegram:** "An item similar to your lost … was handed
+   to the office" with **Yes, that's mine / No** buttons.
+3. In the office, open **Lost reports** → the report → the suggestion with its
+   **score breakdown** (colour +3, time +2, building +2, shared words).
+4. **Confirm** it. Show the owner's confirmation message with the finder's
+   contact (consent was given).
 
 **Say:**
 
-> Staff print a QR sticker for every shelf item; scanning it opens the record.
-> Anyone on campus can browse what the office is holding without logging in.
-> The public page deliberately hides photos, descriptions, shelf codes and all
-> personal data, so it cannot be used to identify an owner or to claim
-> someone else's item — the owner goes through the bot and the office checks.
+> `match_score` lives in its own module with all weights as constants: same
+> category is required, colour +3, time window +2, building +2 and area +1,
+> shared words up to +4. Pairs scoring 5 or more become suggestions. A unique
+> constraint on lost report plus item means the worker can never create the
+> same suggestion twice, even if it restarts mid-run.
 
 ---
 
-## 7. Worker — matching and notification (4:45–5:30)
-
-**Show:** the **Match review** page (`/reports/matches/`).
-
-- The worker runs every 10 minutes. To avoid waiting, run one cycle:
-
-  ```bash
-  ssh root@193.7.203.196 "cd /opt/lnf && docker compose exec -T worker python -c 'import worker.main as w; print(w.run_matching_cycle())'"
-  ```
-
-  (Local take: `docker compose exec worker python -c "import worker.main as w; print(w.run_matching_cycle())"`.)
-
-- Refresh the page and point at the score breakdown (colour, time,
-  building/area, shared words).
-- Confirm the suggestion.
-
-**Show:** the owner's Telegram — the match notification with the finder's
-`@username` and phone (because consent was given).
-
-**Say:**
-
-> The worker only suggests pairs scoring above the threshold; a human always
-> confirms. The same scoring function is used by the worker, the office and
-> the bot, so one weight change re-scores everything consistently.
-
----
-
-## 8. Office — handover (5:30–6:15)
+## 7. Office — handover closes the item and the report (6:00–7:00)
 
 **Show:** the item detail → **Return**.
 
-1. Point at the status history and the match block.
-2. Open the handover form: the receiver is prefilled from the confirmed lost
-   claim (never from the finder).
-3. Enter the receiver's name and the last four digits of their ID; add a note.
-4. Submit.
-
-**Show:** the item becomes `returned`, the status log has a new row, and the
-linked found/lost reports are closed. The owner receives the handover
-notification. Refresh `/found/`: the item is gone from the public list.
+1. The receiver is prefilled from the confirmed lost report (never from the
+   finder).
+2. Enter the receiver's name and the **last four digits** of their ID; add a
+   note. Save.
+3. The item is `returned`, the status history has a new row; open the lost
+   report — it is `returned` too.
+4. **Show the owner's Telegram:** the "your item was returned" message.
 
 **Say:**
 
-> A return always records who took the item. The ID digits live only in the
-> confidential handover record; they never appear in the item or the audit
-> log.
+> One item has at most one handover. Only the last four ID digits are stored,
+> and only on the handover record.
 
 ---
 
-## 9. Office — found reports, users, reference data, CSV (6:15–7:05)
+## 8. Bonus features and the public deployment (7:00–8:15)
 
-Keep each stop short (about 10 seconds).
+**Show:** on any shelf item, **Print QR label** → **Download PDF**. Scan the
+QR code with your phone: it opens the item page (after the staff login).
 
-- **Reports → Found reports** (`/reports/found/`): the custody and consent
-  columns, and **"Mark as handed to office"** for a report the finder kept.
-- **Users** (`/users/`): search by `@username` or phone; the profile fields and
-  report counts.
-- **Catalog → Categories** (`/catalog/categories/`): add a category (e.g.
-  `Sinov kategoriyasi`, retention 45 days) and show it in the receive dropdown.
-- **Storage inventory → Export CSV**: open the file and point at the localized
-  headers and local dates.
+**Show:** <https://ttpulost.uz/> — the same system deployed on a VPS with
+HTTPS — and <https://ttpulost.uz/found/> in a private window: the public,
+login-free list of found items with search. Point at what is **not** shown
+(photos, descriptions, shelf codes, people).
 
-Optional, if time allows — the daily digest preview:
-
-```bash
-ssh root@193.7.203.196 "cd /opt/lnf && docker compose exec -T web python -c 'from bot_app.digest import build_digest; t, c = build_digest(); print(t)'"
-```
-
-> The digest goes to the office group once per local day at 09:00
-> Asia/Tashkent, is idempotent per date and stays under Telegram's
-> 4096-character limit.
-
----
-
-## 10. Quality and close (7:05–7:45)
-
-**Show:** the repository on GitHub → **Actions** → the latest green **tests**
-run, and open its log at the test summary.
+**Show:** GitHub → **Actions**: the green **tests** run (154 tests and a
+missing-migration check on every push).
 
 **Say:**
 
-> 147 automated tests cover scoring, state transitions, privacy, expiry, the
-> digest, the CSV export, the office pages and the bonus features. GitHub
-> Actions runs them, plus a missing-migration check, on every push. The server
-> takes a verified database and media backup every night.
+> Bonus features: printable QR labels as PDF, a public found-items page that
+> hides everything that could identify an owner, and CI. The live site runs
+> the same Compose stack behind Caddy, which manages the certificate, with a
+> nightly verified backup.
 
-Fallback if the Actions page is slow: run the suite locally (see the README
-**Tests** section) and show `OK`.
+---
 
-**Close:** one sentence on what you would build next — for example
-PostgreSQL and a task queue for scale, or rate limiting in the bot.
+## 9. Close (8:15–8:30)
+
+> Lost and found reports from the bot, physical items in the office, an
+> explainable matching engine, and a full audit trail — thank you.
+
+After recording, start the server bot again (section 0).
 
 ---
 
@@ -281,11 +236,8 @@ PostgreSQL and a task queue for scale, or rate limiting in the bot.
 
 - Record at 1080p, 30 fps; use a large cursor and keep the pointer still while
   speaking.
-- Cut dead time between wizard steps; keep each scene under 90 seconds.
-- Open the public page in a private/incognito window so it is obvious that no
-  login is involved.
-- If a bot notification does not arrive during the take, show
-  `docker compose logs --tail 20 bot` on the server and continue — do not
-  restart the demo.
-- Keep a terminal with the matching-cycle command already typed so scene 7
-  never waits.
+- Cut dead time between wizard steps and during the Docker build; keep each
+  scene under 90 seconds. Total length must stay within 6–10 minutes.
+- Keep the worker command already typed in the second terminal.
+- If a bot message is slow, show `docker compose logs --tail 20 bot` and
+  continue — do not restart the demo.

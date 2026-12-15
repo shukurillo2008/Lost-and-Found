@@ -16,7 +16,7 @@ rehearsal.
 > receive physical items onto shelves, record the handover to the owner, and
 > manage reference data. A daily digest goes to the staff Telegram group.
 > Everything runs with Docker Compose, shares one SQLite database, is live
-> at https://ttpulost.uz, and is covered by 147 automated tests that GitHub
+> at https://ttpulost.uz, and is covered by 154 automated tests that GitHub
 > Actions runs on every push.
 
 ---
@@ -69,7 +69,7 @@ Caddy (deploy overlay) ── HTTPS ──> lnf_web:8000
 | Bonus: QR labels | `web/office/views.py::storage_item_label`, `storage_labels` | printable QR stickers that open the item page |
 | Bonus: public page | `web/office/views.py::public_found_items` | login-free `/found/` list with privacy by omission |
 | Bonus: CI | `.github/workflows/tests.yml` | tests + missing-migration check on every push |
-| Tests | `web/*/tests.py`, `web/office/test_*.py` | 147 tests, command in the README |
+| Tests | `web/*/tests.py`, `web/office/test_*.py` | 154 tests, command in the README |
 
 ---
 
@@ -144,7 +144,8 @@ A: Category must be identical, otherwise the pair scores 0. Then +3 for the
 same colour, +2 when the found date is at or after the loss date and within
 14 days, +2 for the same building (+1 more for the same area), and +1 per
 shared word in title/description, capped at +4. The worker only creates a
-suggestion when the total is strictly greater than 5.
+suggestion when the total is 5 or more (`MIN_SYSTEM_SCORE`, as the brief
+requires).
 
 **Q: Why does the digest job run on every heartbeat if it sends once a day?**
 A: The `DigestRun` row is the idempotency guard, so a tick before the digest
@@ -327,7 +328,7 @@ existing status/date/shelf filters are built.
 - 3 languages: Uzbek (default), Russian, English.
 - 5 scoring criteria: category gate, colour, time window, building/area,
   shared words.
-- Threshold: suggestions only when score > 5.
+- Threshold: suggestions when score >= 5.
 - Retention: category-defined days; digest warns 7 days ahead.
 - Report expiry: 90 days, with a bot reopen button.
 - Tests: 118, run with the command in the README.

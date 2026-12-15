@@ -85,7 +85,7 @@ The Telegram bot handle is the one assigned to the configured `BOT_TOKEN`. If yo
 - Read-only Telegram-user directory: every stored profile field (name, @username, phone, language, student/staff ID, blocked state, registration date) plus lost/found report counts, with search, language/status filters and pagination.
 - Reference-data management for locations, categories and colours, with delete guards and automatic translation of blank fields.
 - Monthly inventory CSV export that follows the active status filter.
-- Printable **QR shelf labels** (one item, or every in-storage row of the inventory page); scanning a label opens the item page.
+- Printable **QR shelf labels** as a **PDF** (A4 sheets of 62 × 38 mm stickers; one item, or every in-storage row of the inventory page); scanning a label opens the item page.
 - Django admin for low-level data administration.
 - Interface language switcher (Uzbek default, Russian, English).
 
@@ -324,8 +324,8 @@ All office pages except `/found/` require an authenticated **staff** user. Anony
 | `/storage/items/<id>/` | Item detail, status timeline, match suggestions, actions |
 | `/storage/items/<id>/handover/` | Confidential handover act |
 | `/storage/export/` | Monthly inventory CSV export |
-| `/storage/items/<id>/label/` | Printable QR label for one item |
-| `/storage/labels/?ids=…` | QR labels for several items (linked from the inventory page) |
+| `/storage/items/<id>/label/` | QR label preview for one item; `?format=pdf` downloads the PDF |
+| `/storage/labels/?ids=…` | QR labels for several items (linked from the inventory page); `?format=pdf` for the PDF |
 | `/found/` | **Public** read-only list of found items (no login) |
 | `/reports/lost/` | Lost-report list |
 | `/reports/found/` | Found-report list (custody, consent, linked item) |
@@ -407,7 +407,7 @@ The single source of truth is `web/matching/engine.py`. The worker, the office r
 | Same area (in addition to the building bonus) | +1 |
 | Shared words between title + description | +1 per word, capped at +4 |
 
-The worker creates a system suggestion only when the total score is **strictly greater than 5**. A pair with the same category, colour and time scores exactly 5 and is therefore not auto-suggested; it needs one more signal (location or shared words).
+The worker creates a system suggestion when the total score is **5 or more** (`MIN_SYSTEM_SCORE`, as the course brief specifies). For example, the same category, colour and time window score exactly 5 and are suggested; the same colour alone (3) is not.
 
 ### Example
 
@@ -627,7 +627,7 @@ docker compose exec -T -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,testserve
 
 The `testserver` host is required because Django's test client sends requests with that host name.
 
-Current result: **147 tests, all passing**. GitHub Actions runs the same suite (plus a missing-migration check) on every push to `main` and on pull requests: `.github/workflows/tests.yml`.
+Current result: **154 tests, all passing**. GitHub Actions runs the same suite (plus a missing-migration check) on every push to `main` and on pull requests: `.github/workflows/tests.yml`.
 
 | App | Covered behaviour |
 | --- | --- |
@@ -777,7 +777,7 @@ Implemented and verified:
 - [x] Uzbek / Russian / English office catalogs
 - [x] Production HTTPS configuration (Caddy overlay, secure cookies, HSTS, CSRF origins)
 - [x] Demo script and defense Q&A notes (`docs/`)
-- [x] 147 automated Django tests
+- [x] 154 automated Django tests
 - [x] Public deployment at <https://ttpulost.uz/> with nightly backups
 - [x] Bonus: printable QR labels for shelf items
 - [x] Bonus: public web search for found items
