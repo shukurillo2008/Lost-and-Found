@@ -377,6 +377,23 @@ class ReceiveFormTests(StorageTestBase):
         self.assertIn("inputFoundReport", response.context["field_errors"])
         self.assertFalse(StoredItem.objects.filter(shelf_code="ZZ-10").exists())
 
+    def test_linking_an_open_found_report_registers_it_and_notifies_the_finder(self):
+        found = self.make_found(status="open")
+        with patch("office.views.notify_registered") as notify:
+            response = self.client.post(self.url, self.payload(found_report=str(found.pk)))
+        item = StoredItem.objects.get(shelf_code="ZZ-10")
+        self.assertRedirects(response, reverse("storage_item_detail", args=[item.pk]))
+        found.refresh_from_db()
+        self.assertEqual(found.status, "registered")
+        notify.assert_called_once()
+        self.assertEqual(notify.call_args.args[0].pk, found.pk)
+        self.assertEqual(notify.call_args.args[1].pk, item.pk)
+
+    def test_walk_in_item_notifies_nobody(self):
+        with patch("office.views.notify_registered") as notify:
+            self.client.post(self.url, self.payload())
+        notify.assert_not_called()
+
     def test_closed_found_report_cannot_be_linked(self):
         found = self.make_found(status="registered")  # handed_to_office, not open
         response = self.client.post(self.url, self.payload(found_report=str(found.pk)))

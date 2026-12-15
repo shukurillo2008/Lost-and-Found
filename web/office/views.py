@@ -34,7 +34,12 @@ from django.utils.translation import check_for_language, gettext as _
 from django.views.static import serve as static_serve
 
 from bot_app.models import TelegramUser
-from bot_app.notifications import notify_handover, notify_match_confirmed, notify_suggestion
+from bot_app.notifications import (
+    notify_handover,
+    notify_match_confirmed,
+    notify_registered,
+    notify_suggestion,
+)
 from catalog.models import Category, Color, Location
 from matching.engine import score_breakdown, score_from_breakdown
 from matching.models import Handover, MatchSuggestion
@@ -763,7 +768,8 @@ def storage_receive(request: HttpRequest) -> HttpResponse:
                     note=_("Item registered."),
                 )
 
-                if found_report and found_report.status == "open":
+                newly_registered = bool(found_report and found_report.status == "open")
+                if newly_registered:
                     found_report.status = "registered"
                     found_report.save()
                 if found_report:
@@ -784,6 +790,11 @@ def storage_receive(request: HttpRequest) -> HttpResponse:
                     _("That found report is already linked to a stored item."),
                 )
             return render_errors()
+
+        if newly_registered:
+            # After the commit: a slow or failing Bot API call never holds
+            # the write lock and can never undo the registration.
+            notify_registered(found_report, item)
 
         messages.success(request, _("Item registered."))
         if request.POST.get("save_and_add"):
@@ -2109,15 +2120,48 @@ def _label_rows(request: HttpRequest, items) -> list:
     return rows
 
 
+def _labels_response(request: HttpRequest, items, back_url: str, filename: str) -> HttpResponse:
+    """The label preview page, or with ``?format=pdf`` the printable PDF
+    (A4 sheets of 62 x 38 mm stickers, see ``office/label_pdf.py``)."""
+    rows = _label_rows(request, items)
+    if request.GET.get("format") == "pdf":
+        from office.label_pdf import LabelData, build_labels_pdf
+
+        keep_until_label = _("Keep until")
+        pdf = build_labels_pdf([
+            LabelData(
+                target=row["target"],
+                shelf_code=row["item"].shelf_code,
+                title=row["item"].title,
+                category=row["category"],
+                item_id=row["item"].pk,
+                received=timezone.localtime(row["item"].received_at).strftime("%d.%m.%Y"),
+                keep_until_label=keep_until_label,
+                keep_until=row["item"].retention_until.strftime("%d.%m.%Y"),
+            )
+            for row in rows
+        ])
+        response = HttpResponse(pdf, content_type="application/pdf")
+        response["Content-Disposition"] = f'inline; filename="{filename}"'
+        return response
+    params = request.GET.copy()
+    params["format"] = "pdf"
+    return render(request, "storage/labels.html", {
+        "labels": rows,
+        "back_url": back_url,
+        "pdf_url": f"{request.path}?{params.urlencode()}",
+    })
+
+
 @staff_required
 def storage_item_label(request: HttpRequest, item_id: int) -> HttpResponse:
-    """A single QR label, sized for a sticker and printed from the browser
-    (Print → Save as PDF gives the PDF version)."""
+    """A single QR label: preview page, or the PDF with ``?format=pdf``."""
     item = get_object_or_404(StoredItem.objects.select_related("category"), pk=item_id)
-    return render(request, "storage/labels.html", {
-        "labels": _label_rows(request, [item]),
-        "back_url": reverse("storage_item_detail", args=[item.pk]),
-    })
+    return _labels_response(
+        request, [item],
+        back_url=reverse("storage_item_detail", args=[item.pk]),
+        filename=f"label-{re.sub(r'[^A-Za-z0-9_-]', '', item.shelf_code) or item.pk}.pdf",
+    )
 
 
 @staff_required
@@ -2134,10 +2178,9 @@ def storage_labels(request: HttpRequest) -> HttpResponse:
         .select_related("category")
         .order_by("shelf_code")
     )
-    return render(request, "storage/labels.html", {
-        "labels": _label_rows(request, items),
-        "back_url": reverse("storage_item_list"),
-    })
+    return _labels_response(
+        request, items, back_url=reverse("storage_item_list"), filename="labels.pdf"
+    )
 
 
 # ---------------------------------------------------------------------------

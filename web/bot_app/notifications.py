@@ -6,6 +6,8 @@ Two events reach the reporter:
   buttons; the answer comes back to ``bot/notify.py`` and is applied
   through the shared ``matching.services.apply_decision``;
 * a **handover** — the item was returned, a plain informational message;
+* a **registered found report** — the finder learns that the office
+  received the item they reported (course brief §4.2, receive item);
 * an **expired report** — closed after 90 days with a one-tap reopen
   button handled by ``bot/notify.py``.
 
@@ -75,6 +77,11 @@ TEXTS = {
             "«{title}» bo‘yicha buyum ofisdan topshirildi ({date}).\n"
             "Savollaringiz bo‘lsa, institut ofisiga murojaat qiling."
         ),
+        "registered": (
+            "📥 <b>Buyum ofisga qabul qilindi</b>\n\n"
+            "«{title}» topilma arizangiz bo‘yicha buyum ofis omboriga qabul qilindi ({date}).\n"
+            "Rahmat! Egasi topilishi bilan buyum unga qaytariladi."
+        ),
         "expired": (
             "⏳ <b>Ariza yopildi</b>\n\n"
             "«{title}» bo‘yicha arizangiz 90 kundan oshgani uchun avtomatik yopildi.\n\n"
@@ -114,6 +121,11 @@ TEXTS = {
             "Вещь по заявке «{title}» выдана из офиса ({date}).\n"
             "По вопросам обращайтесь в офис кампуса."
         ),
+        "registered": (
+            "📥 <b>Вещь принята в офис</b>\n\n"
+            "Вещь по вашей заявке о находке «{title}» принята на хранение в офис ({date}).\n"
+            "Спасибо! Мы вернём её владельцу, как только найдём его."
+        ),
         "expired": (
             "⏳ <b>Заявка закрыта</b>\n\n"
             "Ваша заявка «{title}» автоматически закрыта, так как прошло более 90 дней.\n\n"
@@ -152,6 +164,11 @@ TEXTS = {
             "🎉 <b>Your item has been returned!</b>\n\n"
             "The item for report “{title}” was handed over at the office ({date}).\n"
             "Contact the campus office if you have any questions."
+        ),
+        "registered": (
+            "📥 <b>Item received by the office</b>\n\n"
+            "The item from your found report “{title}” was received into office storage ({date}).\n"
+            "Thank you! It will be returned to its owner as soon as they are found."
         ),
         "expired": (
             "⏳ <b>Report closed</b>\n\n"
@@ -328,6 +345,25 @@ def notify_handover(handover) -> bool:
     if sent:
         logger.info("notified reporter %s about handover #%s",
                     reporter.telegram_id, handover.pk)
+    return bool(sent)
+
+
+def notify_registered(found_report, stored_item) -> bool:
+    """Tell the finder that the office received the item they reported."""
+    reporter = found_report.reporter
+    if not telegram_api.is_enabled() or not _can_reach(reporter):
+        return False
+    lang = _reporter_language(reporter)
+    body = text_for(
+        lang,
+        "registered",
+        title=escape(found_report.title_in(lang)),
+        date=timezone.localtime(stored_item.received_at).strftime("%d.%m.%Y"),
+    )
+    sent = telegram_api.send_message(reporter.telegram_id, body)
+    if sent:
+        logger.info("notified finder %s that found report #%s is registered",
+                    reporter.telegram_id, found_report.pk)
     return bool(sent)
 
 

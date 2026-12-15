@@ -1032,3 +1032,9 @@ msgstr "Egalarini himoya qilish uchun rasmlar, tavsiflar va saqlash joylari faqa
 
 msgid "Lost something? See the items found on campus"
 msgstr "Biror narsa yo‘qotdingizmi? Kampusda topilgan buyumlarni ko‘ring"
+
+msgid "Download PDF"
+msgstr "PDF yuklab olish"
+
+msgid "Print"
+msgstr "Chop etish"

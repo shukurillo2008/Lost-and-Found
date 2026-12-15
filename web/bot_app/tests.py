@@ -28,6 +28,7 @@ from .notifications import (
     match_confirmed_text,
     match_confirmed_text_for,
     notify_match_confirmed,
+    notify_registered,
 )
 
 OFFICE_SETTINGS = {"BOT_TOKEN": "123:test", "OFFICE_GROUP_ID": "-1001234567890"}
@@ -333,6 +334,25 @@ class MatchConfirmedNotificationTests(TestCase):
             "bot_app.notifications.telegram_api.send_message"
         ) as send:
             self.assertFalse(notify_match_confirmed(self.suggestion))
+        send.assert_not_called()
+
+    def test_registered_notice_goes_to_the_finder(self):
+        with patch(
+            "bot_app.notifications.telegram_api.send_message",
+            return_value={"message_id": 6},
+        ) as send:
+            self.assertTrue(notify_registered(self.found, self.item))
+        chat_id, body = send.call_args.args
+        self.assertEqual(chat_id, self.finder.telegram_id)
+        self.assertIn("black phone", body)
+        self.assertIn("qabul qilindi", body)
+
+    def test_registered_notice_skips_a_blocked_finder(self):
+        TelegramUser.objects.filter(pk=self.finder.pk).update(is_blocked=True)
+        self.finder.refresh_from_db()
+        found = FoundReport.objects.select_related("reporter").get(pk=self.found.pk)
+        with patch("bot_app.notifications.telegram_api.send_message") as send:
+            self.assertFalse(notify_registered(found, self.item))
         send.assert_not_called()
 
     def test_found_report_only_suggestion_uses_finder_contact(self):

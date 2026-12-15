@@ -82,6 +82,28 @@ class QrLabelTests(BonusTestBase):
         self.assertIn(str(self.keys.pk), ids)
         self.assertNotIn(str(self.returned.pk), ids)
 
+    def test_label_pdf_download(self):
+        response = self.client.get(
+            reverse("storage_item_label", args=[self.keys.pk]), {"format": "pdf"}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        self.assertIn('filename="label-K1-07.pdf"', response["Content-Disposition"])
+        self.assertTrue(response.content.startswith(b"%PDF"))
+
+    def test_preview_page_links_to_the_pdf(self):
+        response = self.client.get(reverse("storage_labels"), {"ids": f"{self.keys.pk}"})
+        self.assertIn("format=pdf", response.context["pdf_url"])
+        self.assertIn(f"ids={self.keys.pk}", response.context["pdf_url"])
+
+    def test_bulk_pdf_paginates_21_labels_per_a4_page(self):
+        from office.label_pdf import LABELS_PER_PAGE, LabelData, build_labels_pdf
+
+        label = LabelData("https://x/1", "A1-01", "ko‘k soyabon — синий зонт", "Other", 1,
+                          "01.12.2026", "Keep until", "01.01.2027")
+        pdf = build_labels_pdf([label] * (LABELS_PER_PAGE + 1))
+        self.assertEqual(pdf.count(b"/Type /Page\n") + pdf.count(b"/Type /Page "), 2)
+
     def test_labels_are_staff_only(self):
         anonymous = Client().get(reverse("storage_item_label", args=[self.keys.pk]))
         self.assertEqual(anonymous.status_code, 302)

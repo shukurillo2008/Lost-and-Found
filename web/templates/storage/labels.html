@@ -35,8 +35,11 @@
     {% if labels %}
     <div class="d-flex align-items-center gap-2">
         <span class="text-muted small">{% trans "Labels" %}: {{ labels|length }}</span>
-        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
-            <i class="ti ti-printer" aria-hidden="true"></i> {% trans "Print / save as PDF" %}
+        <a class="btn btn-primary btn-sm" href="{{ pdf_url }}" target="_blank" rel="noopener">
+            <i class="ti ti-file-type-pdf" aria-hidden="true"></i> {% trans "Download PDF" %}
+        </a>
+        <button type="button" class="btn btn-outline-secondary btn-sm" onclick="window.print()">
+            <i class="ti ti-printer" aria-hidden="true"></i> {% trans "Print" %}
         </button>
     </div>
     {% endif %}

@@ -1032,3 +1032,9 @@ msgstr "Ради защиты владельцев фото, описания и
 
 msgid "Lost something? See the items found on campus"
 msgstr "Что-то потеряли? Посмотрите вещи, найденные в кампусе"
+
+msgid "Download PDF"
+msgstr "Скачать PDF"
+
+msgid "Print"
+msgstr "Печать"
