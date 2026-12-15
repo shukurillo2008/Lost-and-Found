@@ -948,3 +948,6 @@ msgstr "Дата регистрации"
 
 
 
+
+msgid "Too many failed login attempts. Try again in 15 minutes."
+msgstr "Слишком много неудачных попыток входа. Повторите через 15 минут."

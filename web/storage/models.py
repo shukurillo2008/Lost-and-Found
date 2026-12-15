@@ -70,6 +70,15 @@ class StoredItem(models.Model):
             models.Index(fields=["category", "status"], name="storeditem_cat_status_idx"),
             models.Index(fields=["status", "retention_until"], name="storeditem_status_ret_idx"),
         ]
+        constraints = [
+            # One physical item per shelf slot: a code is free again once its
+            # item leaves storage (returned / disposed / transferred).
+            models.UniqueConstraint(
+                fields=["shelf_code"],
+                condition=models.Q(status="in_storage"),
+                name="unique_in_storage_shelf_code",
+            ),
+        ]
 
     def __str__(self):
         return f"{self.shelf_code} — {self.title} ({self.status})"

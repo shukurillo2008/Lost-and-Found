@@ -399,6 +399,79 @@ class ReceiveFormTests(StorageTestBase):
         self.assertIn("inputPhoto", response.context["field_errors"])
         self.assertFalse(StoredItem.objects.filter(shelf_code="ZZ-10").exists())
 
+    def _media_root(self):
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root, True)
+        return media_root
+
+    @staticmethod
+    def _png_bytes():
+        import io
+
+        from PIL import Image
+
+        buffer = io.BytesIO()
+        Image.new("RGB", (4, 4), "red").save(buffer, format="PNG")
+        return buffer.getvalue()
+
+    def test_html_disguised_as_png_is_rejected(self):
+        upload = SimpleUploadedFile(
+            "evil.html", b"<script>alert(1)</script>", content_type="image/png"
+        )
+        with override_settings(MEDIA_ROOT=self._media_root()):
+            response = self.client.post(self.url, self.payload(photo=upload))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["field_errors"]["inputPhoto"],
+            _("Only JPG and PNG images are allowed."),
+        )
+        self.assertFalse(StoredItem.objects.filter(shelf_code="ZZ-10").exists())
+
+    def test_real_image_is_stored_under_a_random_name_with_its_true_extension(self):
+        upload = SimpleUploadedFile("evil.html", self._png_bytes(), content_type="image/png")
+        with override_settings(MEDIA_ROOT=self._media_root()):
+            response = self.client.post(self.url, self.payload(photo=upload))
+            item = StoredItem.objects.get(shelf_code="ZZ-10")
+            self.assertRedirects(response, reverse("storage_item_detail", args=[item.pk]))
+            self.assertTrue(item.photo.name.endswith(".png"))
+            self.assertNotIn("evil", item.photo.name)
+            served = self.client.get(reverse("media_file", args=[item.photo.name]))
+            self.assertEqual(served.status_code, 200)
+            self.assertEqual(served["Content-Type"], "image/png")
+
+    def test_media_view_refuses_non_image_files(self):
+        media_root = self._media_root()
+        with open(f"{media_root}/page.html", "w") as handle:
+            handle.write("<script>alert(1)</script>")
+        with override_settings(MEDIA_ROOT=media_root):
+            response = self.client.get(reverse("media_file", args=["page.html"]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_occupied_shelf_is_enforced_by_the_database(self):
+        from django.db import IntegrityError, transaction
+
+        self.make_stored(shelf_code="ZZ-11")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            self.make_stored(shelf_code="ZZ-11")
+        # A code is reusable once its item has left storage.
+        StoredItem.objects.filter(shelf_code="ZZ-11").update(status="returned")
+        self.make_stored(shelf_code="ZZ-11")
+
+    def test_shelf_race_lost_at_the_database_is_a_field_error(self):
+        # Simulate another clerk booking the shelf between validation and save.
+        from django.db import IntegrityError
+
+        with patch.object(StoredItem, "save", side_effect=IntegrityError("unique")):
+            with patch("office.views.StoredItem.objects.filter") as mocked_filter:
+                mocked_filter.return_value.exists.side_effect = [False, True]
+                response = self.client.post(self.url, self.payload())
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.context["field_errors"]["inputShelf"],
+            _("Shelf code is already occupied."),
+        )
+        self.assertEqual(ItemStatusLog.objects.count(), 0)
+
     def test_use_report_photo_copies_the_report_photo(self):
         media_root = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, media_root, True)

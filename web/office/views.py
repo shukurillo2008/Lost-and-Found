@@ -8,6 +8,7 @@ import csv
 import json
 import re
 import urllib.request
+import uuid
 from datetime import date, datetime, timedelta
 from functools import wraps
 from pathlib import Path
@@ -17,6 +18,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.views import redirect_to_login
+from django.core.cache import cache
 from django.core.exceptions import PermissionDenied
 from django.core.files.base import ContentFile
 from django.core.paginator import Paginator
@@ -75,6 +77,48 @@ def staff_required(view_func):
 # Accounts
 # ---------------------------------------------------------------------------
 
+# Brute-force guard for the login form (the Django admin login redirects here
+# too, see config/urls.py). Failed attempts are counted in the shared cache
+# per client IP and per IP+username; once a counter reaches its limit, every
+# further attempt is refused for LOGIN_LOCKOUT_SECONDS without even checking
+# the password.
+LOGIN_MAX_FAILURES_PER_USER = 5
+LOGIN_MAX_FAILURES_PER_IP = 20
+LOGIN_LOCKOUT_SECONDS = 15 * 60
+
+
+def _client_ip(request: HttpRequest) -> str:
+    """The visitor's IP. Behind Caddy, REMOTE_ADDR is the proxy, so the last
+    X-Forwarded-For hop (the one Caddy itself appended) is used; leading
+    entries can be forged by the client and are ignored."""
+    forwarded = request.META.get("HTTP_X_FORWARDED_FOR", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()
+    return request.META.get("REMOTE_ADDR", "")
+
+
+def _login_rate_keys(request: HttpRequest, username: str) -> tuple[str, str]:
+    ip = _client_ip(request)
+    return f"login-fail:ip:{ip}", f"login-fail:user:{ip}:{username.lower()}"
+
+
+def _login_locked(request: HttpRequest, username: str) -> bool:
+    ip_key, user_key = _login_rate_keys(request, username)
+    return (
+        cache.get(ip_key, 0) >= LOGIN_MAX_FAILURES_PER_IP
+        or cache.get(user_key, 0) >= LOGIN_MAX_FAILURES_PER_USER
+    )
+
+
+def _record_login_failure(request: HttpRequest, username: str) -> None:
+    for key in _login_rate_keys(request, username):
+        if not cache.add(key, 1, LOGIN_LOCKOUT_SECONDS):
+            try:
+                cache.incr(key)
+            except ValueError:  # expired between add() and incr()
+                cache.set(key, 1, LOGIN_LOCKOUT_SECONDS)
+
+
 def login_page(request: HttpRequest) -> HttpResponse:
     """Office staff login — simple function view, no forms.py."""
     if request.user.is_authenticated:
@@ -84,8 +128,18 @@ def login_page(request: HttpRequest) -> HttpResponse:
     if request.method == "POST":
         username = (request.POST.get("username") or "").strip()
         password = request.POST.get("password") or ""
+        if _login_locked(request, username):
+            return render(
+                request,
+                "accounts/login.html",
+                {"error": _("Too many failed login attempts. Try again in 15 minutes.")},
+                status=429,
+            )
         user = authenticate(request, username=username, password=password)
+        if user is None:
+            _record_login_failure(request, username)
         if user is not None:
+            cache.delete(_login_rate_keys(request, username)[1])
             if not user.is_staff:
                 error = _("This account is not allowed to use the office panel.")
             else:
@@ -379,12 +433,35 @@ def _found_status_labels() -> dict:
     }
 
 
-@staff_required
-def storage_receive(request: HttpRequest) -> HttpResponse:
-    return render(request, "storage/receive_form.html", {})
-
-
 _MAX_PHOTO_BYTES = 5 * 1024 * 1024
+# Real image format (as detected by Pillow) -> extension the file is stored under.
+_PHOTO_FORMATS = {"JPEG": "jpg", "PNG": "png"}
+# Media the office panel may serve: images only, never HTML/SVG/scripts.
+_SERVABLE_MEDIA_SUFFIXES = {".jpg", ".jpeg", ".png"}
+
+
+def _verified_photo(upload) -> ContentFile | None:
+    """Return the upload as a safely named image file, or None if it is not one.
+
+    The browser-supplied ``content_type`` and file name are attacker
+    controlled, so neither is trusted: Pillow must recognise the bytes as a
+    real JPEG/PNG, and the stored name is a random UUID with the extension of
+    the detected format (an ``x.html`` labelled ``image/png`` is rejected).
+    """
+    from PIL import Image, UnidentifiedImageError
+
+    try:
+        upload.seek(0)
+        with Image.open(upload) as image:
+            image_format = image.format
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError, SyntaxError):
+        return None
+    extension = _PHOTO_FORMATS.get(image_format)
+    if extension is None:
+        return None
+    upload.seek(0)
+    return ContentFile(upload.read(), name=f"{uuid.uuid4().hex}.{extension}")
 SHELF_CODE_RE = re.compile(r"[A-Z]+\d*-\d{2}")
 
 
@@ -579,10 +656,13 @@ def storage_receive(request: HttpRequest) -> HttpResponse:
         if color is None:
             add_error("inputColor", _("Choose a color."))
 
+        verified_photo = None
         if photo:
             if photo.size > _MAX_PHOTO_BYTES:
                 add_error("inputPhoto", _("Photo must be at most 5 MB."))
-            elif photo.content_type not in ("image/jpeg", "image/png"):
+            elif photo.content_type not in ("image/jpeg", "image/png") or (
+                (verified_photo := _verified_photo(photo)) is None
+            ):
                 add_error("inputPhoto", _("Only JPG and PNG images are allowed."))
 
         if shelf_code and StoredItem.objects.filter(
@@ -614,7 +694,7 @@ def storage_receive(request: HttpRequest) -> HttpResponse:
                     )
                     found_report = None
 
-        if errors:
+        def render_errors() -> HttpResponse:
             return render(request, "storage/receive_form.html", {
                 **base_context,
                 "suggested_shelf": _next_free_shelf_code(),
@@ -631,64 +711,79 @@ def storage_receive(request: HttpRequest) -> HttpResponse:
                 },
             })
 
-        item = StoredItem(
-            title=title,
-            description=description,
-            category=category,
-            color=color,
-            shelf_code=shelf_code,
-            received_by=request.user,
-        )
-        if found_report:
-            item.found_report = found_report
-        item.save()  # auto_now_add received_at + retention from the category
-
-        ItemStatusLog.objects.create(
-            item=item,
-            old_status="in_storage",
-            new_status="in_storage",
-            staff=request.user,
-            note=_("Item registered."),
-        )
+        if errors:
+            return render_errors()
 
         # Photo priority: an explicitly ticked "use the report photo" wins;
         # otherwise an uploaded file is used; a linked report's photo is the
         # legacy fallback when the staff member did not upload anything.
-        copy_report_photo = bool(
-            found_report
-            and found_report.photo_file_id
-            and (use_report_photo or not photo)
-        )
-        photo_attached = False
-        if copy_report_photo:
+        # The Telegram download happens BEFORE the transaction so a slow Bot
+        # API call never holds the SQLite write lock.
+        report_bytes = None
+        if found_report and found_report.photo_file_id and (use_report_photo or not photo):
             report_bytes = _fetch_telegram_file(found_report.photo_file_id)
-            if report_bytes:
-                item.photo.save(
-                    f"from-report-{found_report.pk}.jpg",
-                    ContentFile(report_bytes),
-                    save=True,
-                )
-                photo_attached = True
-            else:
+            if not report_bytes:
                 messages.warning(
                     request,
                     _("Couldn't copy the report photo — upload it manually."),
                 )
-        if photo and not photo_attached:
-            item.photo = photo
-            item.save()
 
-        if found_report and found_report.status == "open":
-            found_report.status = "registered"
-            found_report.save()
-        if found_report:
-            # Matches made while the finder still held the item carry only
-            # the found-report source. Point the live ones (pending and
-            # confirmed) at the freshly received item so a later confirmation
-            # and the handover both resolve the physical object.
-            found_report.match_suggestions.filter(
-                status__in=("suggested", "confirmed"), stored_item__isnull=True
-            ).update(stored_item=item)
+        # Everything below succeeds or fails together: the item, its first
+        # audit row, the found-report status and the re-pointed suggestions.
+        # The partial unique constraint on in-storage shelf codes (and the
+        # one-to-one found-report link) turn a concurrent double booking
+        # into an IntegrityError instead of two items on one shelf.
+        try:
+            with transaction.atomic():
+                item = StoredItem(
+                    title=title,
+                    description=description,
+                    category=category,
+                    color=color,
+                    shelf_code=shelf_code,
+                    received_by=request.user,
+                )
+                if found_report:
+                    item.found_report = found_report
+                if report_bytes:
+                    item.photo.save(
+                        f"from-report-{found_report.pk}.jpg",
+                        ContentFile(report_bytes),
+                        save=False,
+                    )
+                elif verified_photo is not None:
+                    item.photo.save(verified_photo.name, verified_photo, save=False)
+                item.save()  # auto_now_add received_at + retention from the category
+
+                ItemStatusLog.objects.create(
+                    item=item,
+                    old_status="in_storage",
+                    new_status="in_storage",
+                    staff=request.user,
+                    note=_("Item registered."),
+                )
+
+                if found_report and found_report.status == "open":
+                    found_report.status = "registered"
+                    found_report.save()
+                if found_report:
+                    # Matches made while the finder still held the item carry
+                    # only the found-report source. Point the live ones
+                    # (pending and confirmed) at the freshly received item so
+                    # a later confirmation and the handover both resolve the
+                    # physical object.
+                    found_report.match_suggestions.filter(
+                        status__in=("suggested", "confirmed"), stored_item__isnull=True
+                    ).update(stored_item=item)
+        except IntegrityError:
+            if StoredItem.objects.filter(status="in_storage", shelf_code=shelf_code).exists():
+                add_error("inputShelf", _("Shelf code is already occupied."))
+            else:
+                add_error(
+                    "inputFoundReport",
+                    _("That found report is already linked to a stored item."),
+                )
+            return render_errors()
 
         messages.success(request, _("Item registered."))
         if request.POST.get("save_and_add"):
@@ -767,8 +862,12 @@ def media_file(request: HttpRequest, file_path: str) -> HttpResponse:
 
     Whitenoise serves hashed STATIC assets only; media lives outside
     STATIC_ROOT, so the office panel fetches it through this gated view
-    (django's serve() guards against path traversal).
+    (django's serve() guards against path traversal). Only image files are
+    served: a stray HTML/SVG file under MEDIA_ROOT would otherwise run as a
+    page on the office origin.
     """
+    if Path(file_path).suffix.lower() not in _SERVABLE_MEDIA_SUFFIXES:
+        raise Http404
     return static_serve(request, file_path, document_root=str(settings.MEDIA_ROOT))
 
 

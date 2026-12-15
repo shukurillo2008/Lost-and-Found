@@ -948,3 +948,6 @@ msgstr "Ro‘yxatga olingan sana"
 
 
 
+
+msgid "Too many failed login attempts. Try again in 15 minutes."
+msgstr "Juda ko‘p muvaffaqiyatsiz urinish. 15 daqiqadan so‘ng qayta urinib ko‘ring."

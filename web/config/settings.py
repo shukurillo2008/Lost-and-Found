@@ -170,7 +170,28 @@ STORAGES = {
     },
 }
 
+if "test" in sys.argv:
+    # The manifest storage needs `collectstatic` first; tests render
+    # templates without it.
+    STORAGES["staticfiles"] = {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    }
+
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+# Shared cache for the login brute-force counters. File-based so every
+# gunicorn worker in the web container sees the same counts (the default
+# per-process LocMemCache would let each worker grant its own quota).
+# Tests get an isolated in-memory cache.
+if "test" in sys.argv:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {
+        "default": {
+            "BACKEND": "django.core.cache.backends.filebased.FileBasedCache",
+            "LOCATION": env("CACHE_DIR") or str(Path(SQLITE_PATH).parent / "cache"),
+        }
+    }
 
 # Auto-translate blank reference-data fields (Category/Color/Location) on save
 # using an online translator. When disabled, staff fills translations by hand.

@@ -109,7 +109,9 @@ class MatchingTestBase(TestCase):
             return StoredItem.objects.create(
                 found_report=found, category=category or self.cat_electronics,
                 title=title, description=description,
-                color=color or self.color_red, shelf_code="TST-01", received_by=self.staff,
+                color=color or self.color_red, received_by=self.staff,
+                # A fresh slot per item: in-storage shelf codes are unique.
+                shelf_code=f"TST-{StoredItem.objects.count() + 1:02d}",
             )
 
 
