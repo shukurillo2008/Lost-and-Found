@@ -951,3 +951,84 @@ msgstr "Дата регистрации"
 
 msgid "Too many failed login attempts. Try again in 15 minutes."
 msgstr "Слишком много неудачных попыток входа. Повторите через 15 минут."
+
+msgid "QR labels"
+msgstr "QR-этикетки"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Labels"
+msgstr "Этикеток"
+
+msgid "Print / save as PDF"
+msgstr "Печать / сохранить в PDF"
+
+msgid "Stick the label on the item or its bag. Scanning the QR code opens the item page in the office panel."
+msgstr "Наклейте этикетку на вещь или её пакет. При сканировании QR-кода откроется страница вещи в панели офиса."
+
+msgid "QR code"
+msgstr "QR-код"
+
+msgid "Keep until"
+msgstr "Хранить до"
+
+msgid "No items to print."
+msgstr "Нет вещей для печати."
+
+msgid "QR labels for this page"
+msgstr "QR-этикетки для этой страницы"
+
+msgid "Print QR label"
+msgstr "Печать QR-этикетки"
+
+msgid "Found items"
+msgstr "Найденные вещи"
+
+msgid "Campus Lost and Found"
+msgstr "Забытые и найденные вещи кампуса"
+
+msgid "Items handed in to the campus Lost and Found office and waiting for their owners."
+msgstr "Вещи, сданные в офис находок кампуса и ожидающие своих владельцев."
+
+msgid "Campus Lost and Found office"
+msgstr "Офис находок кампуса"
+
+msgid "Staff sign in"
+msgstr "Вход для сотрудников"
+
+msgid "Recognise something? Report it as lost in our Telegram bot — the office checks the details and contacts you. Bring your ID when you collect it."
+msgstr "Узнали свою вещь? Сообщите о пропаже в нашем Telegram-боте — офис проверит детали и свяжется с вами. При получении возьмите с собой документ."
+
+msgid "Search"
+msgstr "Поиск"
+
+msgid "e.g. umbrella, keys, power bank"
+msgstr "например: зонт, ключи, пауэрбанк"
+
+msgid "Find"
+msgstr "Найти"
+
+msgid "Items waiting for their owners"
+msgstr "Вещей ждут владельцев"
+
+msgid "At the office since"
+msgstr "В офисе с"
+
+msgid "Pages"
+msgstr "Страницы"
+
+msgid "Previous"
+msgstr "Назад"
+
+msgid "Next"
+msgstr "Далее"
+
+msgid "Nothing matches your search right now. New items arrive every day — check again later or report your loss in the bot."
+msgstr "Сейчас по вашему запросу ничего нет. Новые вещи поступают каждый день — загляните позже или сообщите о пропаже в боте."
+
+msgid "To protect owners, photos, descriptions and storage locations are shown only to office staff."
+msgstr "Ради защиты владельцев фото, описания и места хранения видны только сотрудникам офиса."
+
+msgid "Lost something? See the items found on campus"
+msgstr "Что-то потеряли? Посмотрите вещи, найденные в кампусе"

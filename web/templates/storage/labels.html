@@ -1,0 +1,64 @@
+{% extends "base_standalone.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "QR labels" %} — {% trans "Campus Lost and Found — Office" %}{% endblock %}
+{% block body_class %}bg-white{% endblock %}
+{% block main_class %}label-shell{% endblock %}
+
+{% block extra_head %}
+<style>
+    .label-shell { max-width: 60rem; margin: 0 auto; padding: 1.5rem 1rem; }
+    .label-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; }
+    .shelf-label {
+        width: 62mm; min-height: 38mm; padding: 3mm; border: 1px dashed #adb5bd;
+        border-radius: 2mm; display: flex; gap: 3mm; align-items: center;
+        break-inside: avoid; page-break-inside: avoid; background: #fff;
+    }
+    .shelf-label .qr svg { width: 30mm; height: 30mm; display: block; }
+    .shelf-label .code { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.02em; line-height: 1.1; }
+    .shelf-label .meta { font-size: 0.72rem; line-height: 1.25; color: #212529; }
+    .shelf-label .meta .title { font-weight: 600; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    @media print {
+        @page { margin: 8mm; }
+        .no-print { display: none !important; }
+        .label-shell { padding: 0; max-width: none; }
+        .shelf-label { border-style: solid; border-color: #000; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="no-print d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <a class="btn btn-outline-secondary btn-sm" href="{{ back_url }}">
+        <i class="ti ti-arrow-left" aria-hidden="true"></i> {% trans "Back" %}
+    </a>
+    {% if labels %}
+    <div class="d-flex align-items-center gap-2">
+        <span class="text-muted small">{% trans "Labels" %}: {{ labels|length }}</span>
+        <button type="button" class="btn btn-primary btn-sm" onclick="window.print()">
+            <i class="ti ti-printer" aria-hidden="true"></i> {% trans "Print / save as PDF" %}
+        </button>
+    </div>
+    {% endif %}
+</div>
+
+{% if labels %}
+<p class="no-print text-muted small">{% trans "Stick the label on the item or its bag. Scanning the QR code opens the item page in the office panel." %}</p>
+<div class="label-grid">
+    {% for label in labels %}
+    <div class="shelf-label">
+        <div class="qr" role="img" aria-label="{% trans 'QR code' %} {{ label.item.shelf_code }}">{{ label.qr_svg|safe }}</div>
+        <div class="meta">
+            <div class="code">{{ label.item.shelf_code }}</div>
+            <div class="title">{{ label.item.title }}</div>
+            <div>{{ label.category }}</div>
+            <div>#{{ label.item.pk }} · {{ label.item.received_at|date:"d.m.Y" }}</div>
+            <div>{% trans "Keep until" %} {{ label.item.retention_until|date:"d.m.Y" }}</div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="alert alert-secondary">{% trans "No items to print." %}</div>
+{% endif %}
+{% endblock %}

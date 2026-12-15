@@ -9,6 +9,9 @@ urlpatterns = [
     path("accounts/logout/", views.logout_view, name="logout_page"),
     path("lang/<str:code>/", views.switch_language, name="switch_language"),
 
+    # Public read-only page (bonus 2): no login
+    path("found/", views.public_found_items, name="public_found_items"),
+
     # Main dashboard (requirement 2 of the M5 web UI brief)
     path("", views.dashboard_page, name="dashboard"),
 
@@ -20,6 +23,8 @@ urlpatterns = [
     path("storage/export/", views.storage_export_csv, name="storage_export_csv"),
     path("storage/items/<int:item_id>/", views.storage_item_detail, name="storage_item_detail"),
     path("storage/items/<int:item_id>/handover/", views.storage_handover, name="storage_handover"),
+    path("storage/items/<int:item_id>/label/", views.storage_item_label, name="storage_item_label"),
+    path("storage/labels/", views.storage_labels, name="storage_labels"),
     path("reports/photo/<str:kind>/<int:report_id>/", views.report_photo, name="report_photo"),
     path("media/<path:file_path>", views.media_file, name="media_file"),
 

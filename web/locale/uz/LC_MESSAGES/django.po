@@ -951,3 +951,84 @@ msgstr "Ro‘yxatga olingan sana"
 
 msgid "Too many failed login attempts. Try again in 15 minutes."
 msgstr "Juda ko‘p muvaffaqiyatsiz urinish. 15 daqiqadan so‘ng qayta urinib ko‘ring."
+
+msgid "QR labels"
+msgstr "QR yorliqlar"
+
+msgid "Back"
+msgstr "Orqaga"
+
+msgid "Labels"
+msgstr "Yorliqlar"
+
+msgid "Print / save as PDF"
+msgstr "Chop etish / PDF saqlash"
+
+msgid "Stick the label on the item or its bag. Scanning the QR code opens the item page in the office panel."
+msgstr "Yorliqni buyumga yoki uning paketiga yopishtiring. QR kod skanerlansa, ofis panelida buyum sahifasi ochiladi."
+
+msgid "QR code"
+msgstr "QR kod"
+
+msgid "Keep until"
+msgstr "Saqlash muddati"
+
+msgid "No items to print."
+msgstr "Chop etish uchun buyum yo‘q."
+
+msgid "QR labels for this page"
+msgstr "Shu sahifa uchun QR yorliqlar"
+
+msgid "Print QR label"
+msgstr "QR yorliqni chop etish"
+
+msgid "Found items"
+msgstr "Topilgan buyumlar"
+
+msgid "Campus Lost and Found"
+msgstr "Kampus yo‘qolgan va topilgan buyumlar"
+
+msgid "Items handed in to the campus Lost and Found office and waiting for their owners."
+msgstr "Kampus yo‘qolgan buyumlar ofisiga topshirilgan va egasini kutayotgan buyumlar."
+
+msgid "Campus Lost and Found office"
+msgstr "Kampus yo‘qolgan buyumlar ofisi"
+
+msgid "Staff sign in"
+msgstr "Xodimlar uchun kirish"
+
+msgid "Recognise something? Report it as lost in our Telegram bot — the office checks the details and contacts you. Bring your ID when you collect it."
+msgstr "Biror narsani tanidingizmi? Telegram botimizda yo‘qotganingiz haqida xabar bering — ofis ma’lumotlarni tekshirib, siz bilan bog‘lanadi. Olib ketishda hujjatingizni olib keling."
+
+msgid "Search"
+msgstr "Qidirish"
+
+msgid "e.g. umbrella, keys, power bank"
+msgstr "masalan: soyabon, kalit, power bank"
+
+msgid "Find"
+msgstr "Topish"
+
+msgid "Items waiting for their owners"
+msgstr "Egasini kutayotgan buyumlar"
+
+msgid "At the office since"
+msgstr "Ofisga kelgan sana:"
+
+msgid "Pages"
+msgstr "Sahifalar"
+
+msgid "Previous"
+msgstr "Oldingi"
+
+msgid "Next"
+msgstr "Keyingi"
+
+msgid "Nothing matches your search right now. New items arrive every day — check again later or report your loss in the bot."
+msgstr "Hozircha qidiruvingizga mos buyum yo‘q. Yangi buyumlar har kuni keladi — keyinroq qayta tekshiring yoki botda yo‘qotganingiz haqida xabar bering."
+
+msgid "To protect owners, photos, descriptions and storage locations are shown only to office staff."
+msgstr "Egalarini himoya qilish uchun rasmlar, tavsiflar va saqlash joylari faqat ofis xodimlariga ko‘rsatiladi."
+
+msgid "Lost something? See the items found on campus"
+msgstr "Biror narsa yo‘qotdingizmi? Kampusda topilgan buyumlarni ko‘ring"

@@ -975,6 +975,12 @@ def storage_item_list(request: HttpRequest) -> HttpResponse:
         ],
         "shelves": StoredItem.objects.values_list("shelf_code", flat=True).distinct().order_by("shelf_code")[:100],
         "export_url": f"{reverse('storage_export_csv')}?{urlencode({'status': status})}",
+        # Bonus 1: QR labels for the in-storage rows on this page.
+        "labels_url": (
+            f"{reverse('storage_labels')}?"
+            + urlencode({"ids": ",".join(str(r["item"].pk) for r in rows if r["item"].status == "in_storage")})
+            if any(r["item"].status == "in_storage" for r in rows) else ""
+        ),
     })
 
 
@@ -2072,4 +2078,127 @@ def catalog_category_form(request: HttpRequest, category_id: int | None = None) 
             if category is not None else reverse("catalog_category_form")
         ),
         "color_form_url": reverse("catalog_category_form"),
+    })
+
+
+# ---------------------------------------------------------------------------
+# Bonus 1 — printable QR shelf labels
+# ---------------------------------------------------------------------------
+
+# Upper bound for one bulk print run (one list page holds far fewer).
+MAX_LABELS_PER_PRINT = 100
+
+
+def _label_rows(request: HttpRequest, items) -> list:
+    """One printable label per item: the QR code encodes the absolute URL of
+    the item's office page, so scanning the sticker opens it (behind the
+    staff login, like every office page)."""
+    import segno
+
+    rows = []
+    for item in items:
+        target = request.build_absolute_uri(reverse("storage_item_detail", args=[item.pk]))
+        rows.append({
+            "item": item,
+            "target": target,
+            "qr_svg": segno.make(target, error="m").svg_inline(
+                scale=4, border=1, title=item.shelf_code
+            ),
+            "category": item.category.localized_name(_ui_lang(request)),
+        })
+    return rows
+
+
+@staff_required
+def storage_item_label(request: HttpRequest, item_id: int) -> HttpResponse:
+    """A single QR label, sized for a sticker and printed from the browser
+    (Print → Save as PDF gives the PDF version)."""
+    item = get_object_or_404(StoredItem.objects.select_related("category"), pk=item_id)
+    return render(request, "storage/labels.html", {
+        "labels": _label_rows(request, [item]),
+        "back_url": reverse("storage_item_detail", args=[item.pk]),
+    })
+
+
+@staff_required
+def storage_labels(request: HttpRequest) -> HttpResponse:
+    """Labels for several items at once: ``?ids=3,5,8`` (the item list sends
+    the in-storage rows of the page being viewed). Unknown or malformed ids
+    are skipped; the printout follows shelf order."""
+    ids = [
+        int(part) for part in (request.GET.get("ids") or "").split(",")
+        if part.strip().isdigit()
+    ][:MAX_LABELS_PER_PRINT]
+    items = (
+        StoredItem.objects.filter(pk__in=ids)
+        .select_related("category")
+        .order_by("shelf_code")
+    )
+    return render(request, "storage/labels.html", {
+        "labels": _label_rows(request, items),
+        "back_url": reverse("storage_item_list"),
+    })
+
+
+# ---------------------------------------------------------------------------
+# Bonus 2 — public read-only found-items page (no login)
+# ---------------------------------------------------------------------------
+
+PUBLIC_PAGE_SIZE = 24
+
+
+def public_found_items(request: HttpRequest) -> HttpResponse:
+    """What the office is holding right now, for anyone on campus.
+
+    Privacy by omission: only the title, category, colour and the day the
+    item reached the office are shown. Photos, descriptions, shelf codes,
+    finder/owner identities and contact details never leave the staff UI
+    (an ID card photo or a description would identify its owner, and the
+    shelf code would help someone claim what is not theirs). The owner
+    proves ownership through the Telegram bot, which the page links to.
+    """
+    lang = _ui_lang(request)
+    query = (request.GET.get("q") or "").strip()[:80]
+    category_id = request.GET.get("category") or ""
+
+    items = (
+        StoredItem.objects.filter(status="in_storage")
+        .select_related("category", "color", "found_report")
+        .order_by("-received_at")
+    )
+    if query:
+        items = items.filter(
+            Q(title__icontains=query)
+            | Q(found_report__title_uz__icontains=query)
+            | Q(found_report__title_ru__icontains=query)
+            | Q(found_report__title_en__icontains=query)
+        )
+    selected_category = None
+    if category_id.isdigit():
+        selected_category = int(category_id)
+        items = items.filter(category_id=selected_category)
+
+    paginator = Paginator(items, PUBLIC_PAGE_SIZE)
+    page_obj = paginator.get_page(request.GET.get("page"))
+    rows = [
+        {
+            "title": item.found_report.title_in(lang) if item.found_report else item.title,
+            "category": item.category.localized_name(lang),
+            "emoji": item.category.emoji,
+            "color": item.color.localized_name(lang),
+            "received": timezone.localtime(item.received_at).date(),
+        }
+        for item in page_obj
+    ]
+    filters = {key: value for key, value in (("q", query), ("category", category_id)) if value}
+    return render(request, "public/found_items.html", {
+        "rows": rows,
+        "page_obj": page_obj,
+        "total_count": paginator.count,
+        "query": query,
+        "selected_category": selected_category,
+        "category_choices": _category_choices(lang),
+        "filter_query": urlencode(filters),
+        "bot_url": f"https://t.me/{settings.BOT_USERNAME}",
+        "bot_username": settings.BOT_USERNAME,
     })

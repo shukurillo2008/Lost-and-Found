@@ -1,0 +1,115 @@
+{% extends "base_standalone.html" %}
+{% load i18n static %}
+
+{% block title %}{% trans "Found items" %} — {% trans "Campus Lost and Found" %}{% endblock %}
+{% block main_class %}public-shell{% endblock %}
+
+{% block extra_head %}
+<meta name="description" content="{% trans 'Items handed in to the campus Lost and Found office and waiting for their owners.' %}">
+<style>
+    .public-shell { max-width: 72rem; margin: 0 auto; padding: 1.5rem 1rem 3rem; }
+    .public-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1rem; }
+    .public-brand { display: flex; align-items: center; gap: 0.75rem; }
+    .public-brand img { width: 3rem; height: 3rem; }
+    .found-card { height: 100%; border: 0; border-radius: 0.9rem; }
+    .found-card .emoji { font-size: 1.6rem; line-height: 1; }
+    .claim-banner { border-radius: 0.9rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<header class="public-header mb-4">
+    <div class="public-brand">
+        <img src="{% static 'logo/logo_500x500.png' %}" alt="{% trans 'University seal' %}" width="48" height="48">
+        <div>
+            <h1 class="h4 fw-semibold mb-0">{% trans "Found items" %}</h1>
+            <p class="text-muted small mb-0">{% trans "Campus Lost and Found office" %}</p>
+        </div>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+        <div class="dropdown">
+            <button class="btn btn-sm btn-outline-secondary dropdown-toggle" type="button"
+                    data-bs-toggle="dropdown" aria-expanded="false" aria-label="{% trans 'Interface language' %}">
+                <i class="ti ti-world" aria-hidden="true"></i> {{ LANGUAGE_CODE|upper }}
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                {% for lang_code, lang_name in LANGUAGES %}
+                <li><a class="dropdown-item{% if lang_code == LANGUAGE_CODE %} fw-bold{% endif %}"
+                       href="{% url 'switch_language' lang_code %}">{{ lang_name }}</a></li>
+                {% endfor %}
+            </ul>
+        </div>
+        <a class="btn btn-sm btn-outline-primary" href="{% url 'login_page' %}">
+            <i class="ti ti-lock" aria-hidden="true"></i> {% trans "Staff sign in" %}
+        </a>
+    </div>
+</header>
+
+<div class="alert alert-primary claim-banner d-flex flex-wrap align-items-center justify-content-between gap-2" role="note">
+    <span><i class="ti ti-info-circle" aria-hidden="true"></i>
+        {% trans "Recognise something? Report it as lost in our Telegram bot — the office checks the details and contacts you. Bring your ID when you collect it." %}</span>
+    <a class="btn btn-primary btn-sm" href="{{ bot_url }}" target="_blank" rel="noopener">
+        <i class="ti ti-brand-telegram" aria-hidden="true"></i> @{{ bot_username }}
+    </a>
+</div>
+
+<form method="get" class="row g-2 align-items-end mb-3" role="search">
+    <div class="col-12 col-md-6">
+        <label for="publicSearch" class="form-label small text-muted mb-1">{% trans "Search" %}</label>
+        <input type="search" class="form-control" id="publicSearch" name="q" value="{{ query }}"
+               maxlength="80" placeholder="{% trans 'e.g. umbrella, keys, power bank' %}">
+    </div>
+    <div class="col-8 col-md-4">
+        <label for="publicCategory" class="form-label small text-muted mb-1">{% trans "Category" %}</label>
+        <select class="form-select" id="publicCategory" name="category">
+            <option value="">{% trans "All categories" %}</option>
+            {% for pk, name in category_choices %}
+            <option value="{{ pk }}"{% if pk == selected_category %} selected{% endif %}>{{ name }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="col-4 col-md-2 d-grid">
+        <button type="submit" class="btn btn-outline-primary"><i class="ti ti-search" aria-hidden="true"></i> {% trans "Find" %}</button>
+    </div>
+</form>
+
+<p class="text-muted small mb-3">{% trans "Items waiting for their owners" %}: {{ total_count }}</p>
+
+{% if rows %}
+<div class="row g-3">
+    {% for row in rows %}
+    <div class="col-12 col-sm-6 col-lg-4">
+        <article class="card found-card shadow-sm">
+            <div class="card-body d-flex gap-3">
+                <span class="emoji" aria-hidden="true">{{ row.emoji }}</span>
+                <div class="min-w-0">
+                    <h2 class="h6 fw-semibold mb-1 text-break">{{ row.title }}</h2>
+                    <p class="small text-muted mb-0">{{ row.category }} · {{ row.color }}</p>
+                    <p class="small text-muted mb-0"><i class="ti ti-calendar" aria-hidden="true"></i> {% trans "At the office since" %} {{ row.received|date:"d.m.Y" }}</p>
+                </div>
+            </div>
+        </article>
+    </div>
+    {% endfor %}
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-4" aria-label="{% trans 'Pages' %}">
+    <ul class="pagination pagination-sm justify-content-center">
+        {% if page_obj.has_previous %}
+        <li class="page-item"><a class="page-link" href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a></li>
+        {% endif %}
+        <li class="page-item disabled"><span class="page-link">{{ page_obj.number }} / {{ page_obj.paginator.num_pages }}</span></li>
+        {% if page_obj.has_next %}
+        <li class="page-item"><a class="page-link" href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% trans "Next" %}</a></li>
+        {% endif %}
+    </ul>
+</nav>
+{% endif %}
+{% else %}
+<div class="alert alert-secondary">{% trans "Nothing matches your search right now. New items arrive every day — check again later or report your loss in the bot." %}</div>
+{% endif %}
+
+<p class="text-muted small mt-4 mb-0"><i class="ti ti-shield-lock" aria-hidden="true"></i>
+    {% trans "To protect owners, photos, descriptions and storage locations are shown only to office staff." %}</p>
+{% endblock %}

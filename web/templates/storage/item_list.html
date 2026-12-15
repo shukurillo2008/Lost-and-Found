@@ -8,10 +8,18 @@
 <!-- Toolbar: count + CSV export (requirement 8) -->
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <span class="text-muted small">{% trans "Items" %}: {{ total_count }}</span>
-    <a class="btn btn-outline-primary btn-sm" href="{{ export_url }}">
-        <i class="ti ti-download" aria-hidden="true"></i>
-        <span>{% trans "Export monthly inventory (CSV)" %}</span>
-    </a>
+    <div class="d-flex flex-wrap gap-2">
+        {% if labels_url %}
+        <a class="btn btn-outline-secondary btn-sm" href="{{ labels_url }}" target="_blank" rel="noopener">
+            <i class="ti ti-qrcode" aria-hidden="true"></i>
+            <span>{% trans "QR labels for this page" %}</span>
+        </a>
+        {% endif %}
+        <a class="btn btn-outline-primary btn-sm" href="{{ export_url }}">
+            <i class="ti ti-download" aria-hidden="true"></i>
+            <span>{% trans "Export monthly inventory (CSV)" %}</span>
+        </a>
+    </div>
 </div>
 
 <!-- Filter bar (search + dropdowns + expiring checkbox) -->

@@ -124,6 +124,9 @@
         <button type="button" class="btn btn-secondary" data-bs-toggle="modal" data-bs-target="#transferModal">
             <i class="ti ti-arrows-exchange" aria-hidden="true"></i> {% trans "Transfer" %}
         </button>
+        <a class="btn btn-outline-secondary ms-sm-auto" href="{% url 'storage_item_label' item.pk %}" target="_blank" rel="noopener">
+            <i class="ti ti-qrcode" aria-hidden="true"></i> {% trans "Print QR label" %}
+        </a>
         {% else %}
         <p class="small text-muted mb-0">{% trans "This item has already left storage." %}</p>
         {% endif %}

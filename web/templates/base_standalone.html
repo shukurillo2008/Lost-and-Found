@@ -10,9 +10,9 @@
     <link rel="stylesheet" href="{% static 'css/office.css' %}">
     {% block extra_head %}{% endblock %}
 </head>
-<body class="bg-light">
+<body class="{% block body_class %}bg-light{% endblock %}">
 <a href="#main-content" class="skip-link">{% trans "Skip to main content" %}</a>
-<main id="main-content" class="auth-shell">
+<main id="main-content" class="{% block main_class %}auth-shell{% endblock %}">
     {% block content %}{% endblock %}
 </main>
 <script src="{% static 'vendor/bootstrap/js/bootstrap.bundle.min.js' %}"></script>

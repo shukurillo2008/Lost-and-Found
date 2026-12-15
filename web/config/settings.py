@@ -204,6 +204,8 @@ MYMEMORY_EMAIL = env("MYMEMORY_EMAIL")
 # Bot / office integration values (used by bot and worker services).
 BOT_TOKEN = env("BOT_TOKEN")
 OFFICE_GROUP_ID = env("OFFICE_GROUP_ID")
+# Public @handle of the bot, linked from the public found-items page.
+BOT_USERNAME = env("BOT_USERNAME", "lost_and_found_ttpu_bot").lstrip("@")
 
 # Register connection hooks that enforce WAL mode / busy_timeout PRAGMAs
 # on every new SQLite connection in every process (web, bot, worker).

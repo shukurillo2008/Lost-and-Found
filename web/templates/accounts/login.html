@@ -80,6 +80,9 @@
         <i class="ti ti-shield-lock" aria-hidden="true"></i>
         {% trans "Only office staff accounts can sign in here." %}
     </p>
+    <p class="text-center small mb-0">
+        <a href="{% url 'public_found_items' %}"><i class="ti ti-search" aria-hidden="true"></i> {% trans "Lost something? See the items found on campus" %}</a>
+    </p>
 {% endif %}
 </div>
 {% endblock %}
