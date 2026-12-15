@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  django:
+    runs-on: ubuntu-latest
+    env:
+      # Offline, throwaway runtime: no Telegram token, no online translator.
+      DJANGO_SECRET_KEY: ci-only-not-secret
+      DJANGO_DEBUG: "False"
+      AUTO_TRANSLATE: "False"
+      BOT_TOKEN: ""
+      SQLITE_PATH: ${{ github.workspace }}/ci-data/db.sqlite3
+      MEDIA_ROOT: ${{ github.workspace }}/ci-data/media
+      STATIC_ROOT: ${{ github.workspace }}/ci-data/static
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # same as the Dockerfile
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Check for missing migrations
+        working-directory: web
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Run tests
+        working-directory: web
+        run: python manage.py test --verbosity 2

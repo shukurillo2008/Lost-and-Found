@@ -41,11 +41,13 @@ All three services share one SQLite database and one media volume, so a report c
 
 | Service | Address |
 | --- | --- |
+| Office web application (public) | <https://ttpulost.uz/> |
+| Public found-items page (no login) | <https://ttpulost.uz/found/> |
+| Django administration | <https://ttpulost.uz/admin/> |
 | Office web application (local Docker) | <http://localhost:8000/> |
-| Django administration | <http://localhost:8000/admin/> |
-| Telegram bot | `@lost_and_found_ttpu_bot` |
+| Telegram bot | [`@lost_and_found_ttpu_bot`](https://t.me/lost_and_found_ttpu_bot) |
 
-> **Public deployment:** the public web URL is **pending**. The application is fully runnable with Docker as described below; the hosting URL will be added here once the deployment milestone is complete.
+> **Public deployment:** the project runs on a single VPS with Docker Compose and Caddy (automatic HTTPS) at **<https://ttpulost.uz/>**. The same stack runs locally with Docker as described below.
 
 The Telegram bot handle is the one assigned to the configured `BOT_TOKEN`. If you run the project with your own token, use the username BotFather gave that bot.
 
@@ -83,8 +85,13 @@ The Telegram bot handle is the one assigned to the configured `BOT_TOKEN`. If yo
 - Read-only Telegram-user directory: every stored profile field (name, @username, phone, language, student/staff ID, blocked state, registration date) plus lost/found report counts, with search, language/status filters and pagination.
 - Reference-data management for locations, categories and colours, with delete guards and automatic translation of blank fields.
 - Monthly inventory CSV export that follows the active status filter.
+- Printable **QR shelf labels** (one item, or every in-storage row of the inventory page); scanning a label opens the item page.
 - Django admin for low-level data administration.
 - Interface language switcher (Uzbek default, Russian, English).
+
+### For everyone on campus (public web)
+
+- A read-only **found-items page** at `/found/` that needs no login: title, category, colour and the day the item reached the office, with search, category filter and pagination, in Uzbek, Russian or English. It links to the Telegram bot for reporting a loss. Photos, descriptions, shelf codes and people's details are never shown there.
 
 ### For the office group
 
@@ -307,7 +314,7 @@ After the first worker matching cycle, the seeded open reports also get a handfu
 
 ## Office web interface
 
-All office pages require an authenticated **staff** user. Anonymous visitors are redirected to the login page; authenticated non-staff users receive a branded 403 page.
+All office pages except `/found/` require an authenticated **staff** user. Anonymous visitors are redirected to the login page; authenticated non-staff users receive a branded 403 page.
 
 | URL | Page |
 | --- | --- |
@@ -317,6 +324,9 @@ All office pages require an authenticated **staff** user. Anonymous visitors are
 | `/storage/items/<id>/` | Item detail, status timeline, match suggestions, actions |
 | `/storage/items/<id>/handover/` | Confidential handover act |
 | `/storage/export/` | Monthly inventory CSV export |
+| `/storage/items/<id>/label/` | Printable QR label for one item |
+| `/storage/labels/?ids=…` | QR labels for several items (linked from the inventory page) |
+| `/found/` | **Public** read-only list of found items (no login) |
 | `/reports/lost/` | Lost-report list |
 | `/reports/found/` | Found-report list (custody, consent, linked item) |
 | `/reports/lost/<id>/` | Lost-report detail with match review |
@@ -617,15 +627,15 @@ docker compose exec -T -e DJANGO_ALLOWED_HOSTS=localhost,127.0.0.1,web,testserve
 
 The `testserver` host is required because Django's test client sends requests with that host name.
 
-Current result: **125 tests, all passing**.
+Current result: **147 tests, all passing**. GitHub Actions runs the same suite (plus a missing-migration check) on every push to `main` and on pull requests: `.github/workflows/tests.yml`.
 
 | App | Covered behaviour |
 | --- | --- |
 | `catalog` | Reference-data rules, translation fallbacks, seed consistency and idempotency, location delete guard counting both report kinds |
 | `matching` | Scoring rules, threshold, duplicate-suggestion guards across stored items and found reports, confirm/reject transitions, closed-report and unavailable-item guards, one confirmed match per report, expiry closing pending suggestions, found-only claims resolving the stored item |
-| `storage` | Retention calculation, status transitions, handover close-out, audit logs, status-aware CSV export with local dates, receive-form validation, shelf availability probe, item-delete safety |
+| `storage` | Retention calculation, status transitions, handover close-out, audit logs, status-aware CSV export with local dates, receive-form validation, shelf availability probe, item-delete safety, photo-upload verification, unique in-storage shelf codes |
 | `reports` | Office found-report table: staff gate, filters, linked item and consent columns, custody handover marker, language-stream stability |
-| `office` | Telegram-user directory: staff gate, all profile fields, search across name/username/phone/IDs, language and blocked filters, report counts, pagination with active filters |
+| `office` | Telegram-user directory: staff gate, all profile fields, search across name/username/phone/IDs, language and blocked filters, report counts, pagination with active filters; login brute-force lockout; QR labels; public found-items page privacy, search and language |
 | `bot_app` | Telegram user model, digest idempotency, retry behaviour and the 4096-character cap, notification safety |
 
 Additional checks run during development:
@@ -643,7 +653,11 @@ The second command must report `No changes detected`.
 
 - **ID data minimisation.** A handover stores only the receiver's name and the **last four digits** of their student/staff ID. The full ID is never requested, stored or logged. The handover act is visible only inside the staff office.
 - **Contact sharing is opt-in.** A finder chooses whether their contact details may be shared with a possible owner. Without consent, the office mediates the return.
-- **Staff-only data.** Every office page, report photo and uploaded item photo requires both authentication and `is_staff`. Anonymous users are redirected to login; non-staff users get a 403. Media files are served through a gated Django view, not a public directory.
+- **Staff-only data.** Every office page, report photo and uploaded item photo requires both authentication and `is_staff`. Anonymous users are redirected to login; non-staff users get a 403. Media files are served through a gated Django view, not a public directory, and only image files are served.
+- **Public page shows the minimum.** `/found/` lists only in-storage items with title, category, colour and arrival date. No photo, description, shelf code, finder or owner data is rendered, so the page cannot be used to identify an owner or to claim an item without the office's checks.
+- **Verified uploads.** Item photos must be real JPEG/PNG images (checked with Pillow) and are stored under a random file name with the detected extension, so a disguised HTML or script file cannot be uploaded.
+- **Login throttling.** Failed logins are counted per IP and per IP + username; past the limit the form refuses attempts for 15 minutes. `/admin/login/` redirects to the same guarded form.
+- **Backups.** `deploy/backup.sh` takes a nightly online SQLite backup (integrity-checked) plus a media archive and keeps 14 days.
 - **CSRF and session protection.** All state-changing office actions are POST requests protected by Django's CSRF middleware. Login uses Django's authentication system and safe `next` validation.
 - **Secrets stay out of the repository.** `DJANGO_SECRET_KEY`, `BOT_TOKEN`, `OFFICE_GROUP_ID` and the seed admin password are read from `.env`, which is git-ignored. The repository contains only `.env.example`.
 - **Safe notification failures.** Missing tokens, blocked users and Telegram API errors are logged and treated as no-ops; they never expose internals to the user or break a worker cycle.
@@ -690,7 +704,7 @@ The repository deploys as four containers on one host: `web` (gunicorn), `bot` (
 
 ### Public URL
 
-> **Pending.** The public web address will be recorded here after the deployment milestone. Until then, the local Docker URL above is the supported way to run the application.
+<https://ttpulost.uz/> — Ubuntu 24.04 VPS (2 vCPU, 2 GB RAM), the Compose stack above with the Caddy overlay; Caddy obtains and renews the Let's Encrypt certificate for `ttpulost.uz` and `www.ttpulost.uz`. Nightly backups run from `/etc/cron.d/lnf-backup` (see `deploy/backup.sh`).
 
 ### Telegram bot
 
@@ -763,15 +777,15 @@ Implemented and verified:
 - [x] Uzbek / Russian / English office catalogs
 - [x] Production HTTPS configuration (Caddy overlay, secure cookies, HSTS, CSRF origins)
 - [x] Demo script and defense Q&A notes (`docs/`)
-- [x] 125 automated Django tests
+- [x] 147 automated Django tests
+- [x] Public deployment at <https://ttpulost.uz/> with nightly backups
+- [x] Bonus: printable QR labels for shelf items
+- [x] Bonus: public web search for found items
+- [x] Bonus: CI pipeline (GitHub Actions)
 
 Remaining roadmap items:
 
-- [ ] Public deployment with a recorded web URL
 - [ ] Record the demo video and rehearse the defense
-- [ ] Bonus: printable QR labels for shelf items
-- [ ] Bonus: public web search for found items
-- [ ] Bonus: CI pipeline
 
 Known limitations:
 
