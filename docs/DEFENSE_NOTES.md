@@ -214,6 +214,47 @@ as `01.06.2026`.
 A: Both fall back safely: invalid status → `in_storage`; malformed month →
 current month. The export link carries the active list filter.
 
+**Q: Why are FoundReport and StoredItem two separate models?**
+A: A FoundReport is a *claim* made in the bot ("I found a black phone in the
+canteen"); a StoredItem is a *physical object on a shelf*. They have
+different lifecycles and owners: the report belongs to the finder
+(`open → registered → returned/cancelled`), the item belongs to the office
+(`in_storage → returned/disposed/transferred`) and carries the shelf code,
+retention deadline, photo and status log. Not every report becomes an item
+(the finder may keep it), and not every item has a report (desk walk-ins), so
+the link is an optional `OneToOneField(..., on_delete=SET_NULL)`. Receiving
+copies the report's data into the item once; after that staff can correct the
+item without rewriting what the finder said.
+
+**Q: Walk me through the Docker setup.**
+A: One image (`Dockerfile`), three services in `docker-compose.yml`: `web`
+(migrate + collectstatic + gunicorn, 2 workers, healthcheck), `bot`
+(`python -m bot.main`, long polling) and `worker` (`python worker/main.py`).
+All three mount the same named volumes: `sqlite_data` for the database and
+`media_data` for photos, so they share state only through the database. `bot`
+and `worker` wait for `web` to be **healthy**, which guarantees migrations ran
+first. Configuration comes from `.env` (`env_file`). Production adds
+`deploy/docker-compose.prod.yml`: Caddy on 80/443 with automatic HTTPS, `web`
+no longer published directly.
+
+**Q: What happens to the finder when the office receives their item?**
+A: `storage_receive` creates the StoredItem, writes the first status-log row
+and flips the found report to `registered` inside one transaction. *After* the
+commit it calls `notify_registered`, so a slow or failing Telegram call can
+neither hold the SQLite write lock nor undo the registration. Blocked users,
+users without `telegram_id` or a missing bot token make it a no-op.
+
+**Q: How is the QR label PDF built?**
+A: `office/label_pdf.py` draws each label with Pillow at 300 dpi (QR from
+`segno` + shelf code, title, category, dates) and pastes them on A4 pages,
+3 × 7 per sheet; Pillow writes the pages as one multi-page PDF, so no extra PDF
+library. DejaVu Sans is installed in the image so Uzbek and Cyrillic print.
+
+**Q: Why is the threshold `>= 5` and not `> 5`?**
+A: The brief says "score ≥ 5". With the weights, same category + colour +
+time window is exactly 5 — a reasonable minimum signal; colour alone (3) is
+not. `strong_enough()` is the single place the rule lives and a test pins it.
+
 **Q: How would you scale this?**
 A: PostgreSQL, object storage for photos, a real queue (Celery/RQ) for
 matching and notifications, and multiple web workers behind the proxy. The
@@ -305,6 +346,20 @@ Add it to `has_filters`, pass it in the context, and add a checkbox/link in
 Run the storage tests and show the filtered list. The same pattern is how the
 existing status/date/shelf filters are built.
 
+### D. Make a change on the deployed server
+
+The brief asks to run the project both locally and deployed. After a local
+change is committed and pushed:
+
+```bash
+ssh root@193.7.203.196
+cd /opt/lnf && git pull
+docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml up -d --build
+```
+
+Reference-data changes (scenario A) need no deploy at all: do them directly in
+the live office UI (**Catalog → Categories**).
+
 ---
 
 ## 7. Demo failure fallbacks
@@ -331,4 +386,55 @@ existing status/date/shelf filters are built.
 - Threshold: suggestions when score >= 5.
 - Retention: category-defined days; digest warns 7 days ahead.
 - Report expiry: 90 days, with a bot reopen button.
-- Tests: 118, run with the command in the README.
+- Tests: 154, run with the command in the README; CI runs them on every push.
+- Git: 42+ commits over 9 weeks (brief: 35+ over 7+ weeks).
+- Data model: 5 core tables — LostReport, FoundReport, StoredItem (+ ItemStatusLog),
+  MatchSuggestion, Handover.
+- Duplicate guards: `unique_lost_item_suggestion`, `unique_confirmed_suggestion_per_report`,
+  `unique_in_storage_shelf_code`, `Handover.stored_item` one-to-one.
+
+---
+
+## 9. "Explain this file" map
+
+The instructor may point at any file. One line each, so you know where to
+start talking:
+
+| File | What it does |
+| --- | --- |
+| `web/reports/models.py` | LostReport / FoundReport, their statuses, custody, contact consent |
+| `web/storage/models.py` | StoredItem, retention computation, ItemStatusLog, unique shelf constraint |
+| `web/matching/models.py` | MatchSuggestion (+ 3 DB constraints) and Handover |
+| `web/matching/engine.py` | all weights, tokenizer, `score_breakdown`, `match_score`, `strong_enough` |
+| `web/matching/services.py` | `apply_decision`: confirm/reject a suggestion atomically, shared by web and bot |
+| `web/office/views.py` | every office page: dashboard, receive, storage, lost reports, review, handover, CSV export, labels, public page, login throttle |
+| `web/office/label_pdf.py` | QR label PDF drawing |
+| `web/bot_app/notifications.py` | office → Telegram messages (suggestion, confirmed, registered, handover, expired) |
+| `web/bot_app/digest.py` | daily office-group digest with retry state (`DigestRun`) |
+| `web/catalog/` | categories, colours, locations; `seed_reference` and `seed_demo` commands |
+| `bot/main.py` | aiogram entry point: `django.setup()`, routers, polling |
+| `bot/wizards.py`, `bot/states.py` | lost/found FSM wizards and their steps |
+| `bot/browse.py` | recent found items + "this is mine" |
+| `bot/notify.py` | Yes/No and reopen button callbacks |
+| `bot/strings.py` | every bot text in 3 languages |
+| `worker/main.py` | heartbeat loop: retention report (never changes a status), 90-day expiry, matching, digest |
+| `config/settings.py` | env-driven settings, SQLite pragmas, cache, i18n, security headers |
+| `docker-compose.yml`, `Dockerfile`, `deploy/` | containers, volumes, Caddy, backup |
+
+---
+
+## 10. Preparation plan
+
+1. **Day 1 — read the core.** `engine.py`, the three `models.py` files and
+   `worker/main.py` top to bottom. For each function, say out loud what it
+   does and why.
+2. **Day 2 — follow one item end to end.** Lost report in the bot →
+   found report → receive → worker suggestion → confirm → handover. Open the
+   view/handler for each step while doing it.
+3. **Day 3 — live changes.** Do A, B, C and D above without looking at the
+   notes, with a timer (under 3 minutes each). Revert afterwards.
+4. **Day 4 — questions.** Answer every Q in section 5 aloud; for each, name
+   the file and function that implements it.
+5. **Defense day.** `docker compose up -d` locally *before* the defense starts,
+   check <https://ttpulost.uz/> loads, have the editor open on the repo and a
+   terminal in the project folder.
